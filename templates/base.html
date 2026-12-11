@@ -12,28 +12,38 @@
   <a class="navbar-brand" href="{% url 'home' %}">예제상사 ERP</a>
   {% if user.is_authenticated %}
   <ul class="navbar-nav me-auto">
+   {% if perms.masters.view_partner %}
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">기준 정보</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'partner_list' %}">거래처</a></li>
-    <li><a class="dropdown-item" href="{% url 'item_list' %}">품목</a></li>
-    <li><a class="dropdown-item" href="{% url 'price_list' %}">거래처별 단가</a></li></ul></li>
+    {% if perms.masters.view_item %}<li><a class="dropdown-item" href="{% url 'item_list' %}">품목</a></li>{% endif %}
+    {% if perms.masters.view_partnerprice %}<li><a class="dropdown-item" href="{% url 'price_list' %}">거래처별 단가</a></li>{% endif %}</ul></li>
+   {% endif %}
+   {% if perms.purchase.view_purchaseorder %}
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">구매</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'po_list' %}">발주</a></li>
-    <li><a class="dropdown-item" href="{% url 'po_new' %}">발주 작성</a></li></ul></li>
+    {% if perms.purchase.add_purchaseorder %}<li><a class="dropdown-item" href="{% url 'po_new' %}">발주 작성</a></li>{% endif %}</ul></li>
+   {% endif %}
+   {% if perms.sales.view_salesorder %}
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">판매</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'so_list' %}">수주</a></li>
-    <li><a class="dropdown-item" href="{% url 'so_new' %}">수주 작성</a></li></ul></li>
+    {% if perms.sales.add_salesorder %}<li><a class="dropdown-item" href="{% url 'so_new' %}">수주 작성</a></li>{% endif %}</ul></li>
+   {% endif %}
+   {% if perms.inventory.view_stockbalance %}
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">재고</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'stock_list' %}">재고 현황</a></li>
     <li><a class="dropdown-item" href="{% url 'movement' %}">재고 수불부</a></li>
-    <li><a class="dropdown-item" href="{% url 'return_list' %}">반품</a></li>
-    <li><a class="dropdown-item" href="{% url 'adjust_new' %}">재고 조정</a></li>
-    <li><a class="dropdown-item" href="{% url 'count_list' %}">재고 실사</a></li></ul></li>
+    {% if perms.inventory.view_returndoc %}<li><a class="dropdown-item" href="{% url 'return_list' %}">반품</a></li>{% endif %}
+    {% if perms.inventory.add_stockadjustment %}<li><a class="dropdown-item" href="{% url 'adjust_new' %}">재고 조정</a></li>{% endif %}
+    {% if perms.inventory.view_stockcount %}<li><a class="dropdown-item" href="{% url 'count_list' %}">재고 실사</a></li>{% endif %}</ul></li>
+   {% endif %}
    <li class="nav-item"><a class="nav-link" href="{% url 'approval_inbox' %}">결재함</a></li>
-   <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">돈</a>
+   {% if perms.finance.view_tradevoucher %}
+   <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">재무</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'voucher_list' %}">거래 전표</a></li>
     <li><a class="dropdown-item" href="{% url 'balance_list' %}">거래처 잔액</a></li>
-    <li><a class="dropdown-item" href="{% url 'payment_new' %}">수금·지급 입력</a></li>
-    <li><a class="dropdown-item" href="{% url 'close_list' %}">월 마감</a></li></ul></li>
+    {% if perms.finance.add_payment %}<li><a class="dropdown-item" href="{% url 'payment_new' %}">수금·지급 입력</a></li>{% endif %}
+    {% if perms.finance.add_periodclose %}<li><a class="dropdown-item" href="{% url 'close_list' %}">월 마감</a></li>{% endif %}</ul></li>
+   {% endif %}
   </ul>
   {% if perms.common.view_auditlog %}<a class="nav-link text-light me-3" href="{% url 'audit_list' %}">감사 기록</a>{% endif %}
   <span class="navbar-text me-3">{{ user.last_name }}{{ user.first_name|default:user.username }}</span>

@@ -258,3 +258,17 @@ class MovementReportTest(TestCase):
         self.client.login(username='han', password=PW)
         self.assertContains(self.client.get('/stock/movement/'), '재고 수불부')
         self.assertEqual(self.client.get('/stock/movement/?xlsx=1').status_code, 200)
+
+
+class MenuByPermissionTest(TestCase):
+    def test_menu_follows_permissions(self):
+        call_command('seed_demo', verbosity=0)
+        self.client.login(username='han', password=PW)          # 창고
+        home = self.client.get('/').content.decode()
+        self.assertIn('재고 실사', home)
+        self.assertNotIn('발주 작성', home)
+        self.client.login(username='choi', password=PW)         # 재무
+        home = self.client.get('/').content.decode()
+        self.assertIn('월 마감', home)
+        self.assertNotIn('>구매<', home)
+        self.assertNotIn('재고 실사', home)
