@@ -3,7 +3,7 @@
 <h4>오늘 할 일</h4>
 <div class="row g-3">
 <div class="col-md-4"><div class="card"><div class="card-body"><h6>내 결재 차례</h6><div class="fs-3">{{ todo|length }}</div><a href="{% url 'approval_inbox' %}">결재함</a></div></div></div>
-<div class="col-md-4"><div class="card"><div class="card-body"><h6>입고 기다리는 발주</h6><div class="fs-3">{{ po_open }}</div><a href="{% url 'po_list' %}?status=APPROVED">발주 보기</a></div></div></div>
-<div class="col-md-4"><div class="card"><div class="card-body"><h6>출고 기다리는 수주</h6><div class="fs-3">{{ so_open }}</div><a href="{% url 'so_list' %}?status=CONFIRMED">수주 보기</a></div></div></div>
+{% if perms.purchase.view_purchaseorder %}<div class="col-md-4"><div class="card"><div class="card-body"><h6>입고 기다리는 발주</h6><div class="fs-3">{{ po_open }}</div><a href="{% url 'po_list' %}?status=APPROVED">발주 보기</a></div></div></div>{% endif %}
+{% if perms.sales.view_salesorder %}<div class="col-md-4"><div class="card"><div class="card-body"><h6>출고 기다리는 수주</h6><div class="fs-3">{{ so_open }}</div><a href="{% url 'so_list' %}?status=CONFIRMED">수주 보기</a></div></div></div>{% endif %}
 </div>
 {% endblock %}

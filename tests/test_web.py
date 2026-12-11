@@ -272,6 +272,7 @@ class MenuByPermissionTest(TestCase):
         self.assertIn('월 마감', home)
         self.assertNotIn('>구매<', home)
         self.assertNotIn('재고 실사', home)
+        self.assertNotIn('출고 기다리는 수주', home)
 
 
 class ScopeOnChildDocsTest(TestCase):
