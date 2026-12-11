@@ -38,15 +38,30 @@ def create_order(partner, order_date, lines, user, memo=''):
     return so
 
 
+def _change_status(so_id, allowed, new, user, action):
+    """수주 상태는 여기서만 바꾼다(11장 발주의 _change_status 와 같은 규칙)."""
+    so = SalesOrder.objects.select_for_update().get(pk=so_id)
+    if so.status not in allowed:
+        raise BusinessError(f'{so.get_status_display()} 상태에서는 할 수 없습니다.')
+    before = so.status
+    so.status, so.updated_by = new, user
+    so.save(update_fields=['status', 'updated_by', 'updated_at'])
+    audit(user, action, so, before={'status': before}, after={'status': new})
+    return so
+
+
 @transaction.atomic
 def confirm_order(so_id, user):
+    return _change_status(so_id, ['DRAFT'], 'CONFIRMED', user, 'CONFIRM')
+
+
+@transaction.atomic
+def cancel_order(so_id, user):
+    """아직 출고가 하나도 확정되지 않은 수주만 취소한다. 출고된 뒤에는 반품으로."""
     so = SalesOrder.objects.select_for_update().get(pk=so_id)
-    if so.status != 'DRAFT':
-        raise BusinessError('작성 상태의 수주만 확정할 수 있습니다.')
-    so.status, so.updated_by = 'CONFIRMED', user
-    so.save(update_fields=['status', 'updated_by', 'updated_at'])
-    audit(user, 'CONFIRM', so, before={'status': 'DRAFT'}, after={'status': 'CONFIRMED'})
-    return so
+    if so.lines.filter(shipped_qty__gt=0).exists():
+        raise BusinessError('이미 출고한 수주는 취소할 수 없습니다. 반품으로 처리하세요.')
+    return _change_status(so_id, ['DRAFT', 'CONFIRMED'], 'CANCELED', user, 'CANCEL')
 
 
 @transaction.atomic
@@ -75,6 +90,9 @@ def confirm_shipment(shipment_id, user, request_key=None):
     s = Shipment.objects.select_for_update().get(pk=shipment_id)
     if s.status != 'DRAFT':
         raise BusinessError('이미 확정했거나 취소한 출고입니다.')
+    # 수주도 잠그고 확인한다. 수주 취소(cancel_order)도 수주를 먼저 잠그므로 둘 중 하나만 이긴다.
+    if SalesOrder.objects.select_for_update().get(pk=s.order_id).status != 'CONFIRMED':
+        raise BusinessError('확정 상태의 수주만 출고할 수 있습니다(취소되었거나 이미 마감됨).')
     ensure_period_open(s.shipped_date)
     lines = list(s.lines.all())
     ol_ids = sorted(l.order_line_id for l in lines)
@@ -103,7 +121,5 @@ def confirm_shipment(shipment_id, user, request_key=None):
     make_voucher('SALES', s.order.partner, s.shipped_date, 'SHIPMENT', s.pk, sales_total, user)
     so = s.order
     if not so.lines.filter(shipped_qty__lt=F('qty')).exists():
-        so.status = 'CLOSED'
-        so.save(update_fields=['status'])
-        audit(user, 'CLOSE', so)
+        _change_status(so.pk, ['CONFIRMED'], 'CLOSED', user, 'CLOSE')
     return s

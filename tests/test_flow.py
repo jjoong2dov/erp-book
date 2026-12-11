@@ -150,3 +150,22 @@ class MasterInUseTest(FlowMixin, TestCase):
             self.f['pen'].delete()
         with self.assertRaises(ProtectedError):
             self.f['buyer'].delete()
+
+
+class CancelTest(FlowMixin, TestCase):
+    def test_cancel_rules(self):
+        po = ps.create_order(self.f['buyer'], D, [(self.f['pen'], 1, 500)], self.f['u1'])
+        ps.cancel_order(po.pk, self.f['u1'])
+        po.refresh_from_db()
+        self.assertEqual(po.status, 'CANCELED')
+        po2 = self.buy(10, 500)                          # 확정·입고까지 된 발주
+        with self.assertRaisesMessage(BusinessError, '상태에서는 할 수 없습니다'):
+            ps.cancel_order(po2.pk, self.f['u1'])
+        s = self.sell(3)                                 # 수주 확정 + 출고 작성(확정 전)
+        ss.cancel_order(s.order_id, self.f['u1'])        # 출고 확정 전이면 취소 가능
+        with self.assertRaisesMessage(BusinessError, '확정 상태의 수주만'):
+            ss.confirm_shipment(s.pk, self.f['u1'])      # 취소된 수주의 출고는 확정 못 함
+        s2 = self.sell(2)
+        ss.confirm_shipment(s2.pk, self.f['u1'])
+        with self.assertRaisesMessage(BusinessError, '반품으로'):
+            ss.cancel_order(s2.order_id, self.f['u1'])
