@@ -1,6 +1,6 @@
 import threading
 
-from django.db import close_old_connections, connection
+from django.db import close_old_connections, connection, transaction
 from django.test import TransactionTestCase
 
 from common.services import BusinessError
@@ -48,3 +48,41 @@ class ConcurrentShipmentTest(TransactionTestCase):
         self.assertTrue(any('재고가 부족' in x for x in results), results)
         b = StockBalance.objects.get(item=f['pen'], warehouse=f['wh'])
         self.assertEqual((b.qty, b.amount), (0, 0))
+
+
+class CloseWhileConfirmTest(TransactionTestCase):
+    """확정이 진행 중일 때 월 마감을 누르면, 마감은 확정이 끝날 때까지 기다린다."""
+
+    def test_close_waits_for_running_confirm(self):
+        import time
+        from finance import services as fs
+        from finance.models import PeriodClose
+        f = base()
+        holding, done = threading.Event(), threading.Event()
+        order = []
+
+        def confirmer():
+            try:
+                with transaction.atomic():
+                    fs.ensure_period_open(D)     # 마감 테이블 SHARE 잠금
+                    holding.set()
+                    time.sleep(0.5)               # 확정 작업이 오래 걸린다고 치자
+                    order.append('confirm')
+            finally:
+                connection.close()
+
+        def closer():
+            try:
+                holding.wait(5)
+                fs.close_period(D.strftime('%Y%m'), f['u1'])
+                order.append('close')
+            finally:
+                connection.close()
+
+        ts = [threading.Thread(target=confirmer), threading.Thread(target=closer)]
+        [t.start() for t in ts]
+        [t.join(10) for t in ts]
+        self.assertEqual(order, ['confirm', 'close'])
+        self.assertTrue(PeriodClose.objects.filter(yyyymm=D.strftime('%Y%m')).exists())
+        with self.assertRaisesMessage(BusinessError, '이미 마감'):
+            fs.close_period(D.strftime('%Y%m'), f['u1'])

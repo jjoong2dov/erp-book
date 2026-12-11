@@ -9,6 +9,11 @@ VAT_RATE = 10  # 부가가치세 10%, 원 미만 버림
 
 
 def ensure_period_open(day):
+    """확정 함수의 트랜잭션 안에서 부른다. 마감 테이블에 SHARE 잠금을 걸어 두므로,
+    확정이 끝날 때까지 마감(close_period)이 기다리고, 마감 중에 시작한 확정은 마감이 끝난 뒤 본다."""
+    from django.db import connection
+    with connection.cursor() as c:
+        c.execute('LOCK TABLE finance_periodclose IN SHARE MODE')
     if PeriodClose.objects.filter(yyyymm__gte=day.strftime('%Y%m')).exists():
         raise BusinessError(f'{day:%Y-%m} 은(는) 마감된 기간입니다.')
 
@@ -69,4 +74,7 @@ def partner_balance(partner):
 
 @transaction.atomic
 def close_period(yyyymm, user):
+    """월 마감. INSERT 는 진행 중인 확정(SHARE 잠금)이 모두 끝날 때까지 기다린다."""
+    if PeriodClose.objects.filter(yyyymm__gte=yyyymm).exists():
+        raise BusinessError(f'{yyyymm[:4]}-{yyyymm[4:]} 은(는) 이미 마감되었습니다.')
     PeriodClose.objects.create(yyyymm=yyyymm, closed_by=user)
