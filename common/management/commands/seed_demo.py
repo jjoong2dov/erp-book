@@ -79,4 +79,5 @@ class Command(BaseCommand):
         for code, name, t in [('V001', '가나문구', 'BUY'), ('V002', '바다제지', 'BUY'),
                               ('C001', '다라상회', 'SELL'), ('C002', '마루오피스', 'SELL'), ('C003', '사슴상사', 'BOTH')]:
             Partner.objects.get_or_create(code=code, defaults=dict(name=name, type=t))
-        self.stdout.write(self.style.SUCCESS('예제 데이터를 넣었습니다.'))
+        if kw.get('verbosity', 1):
+            self.stdout.write(self.style.SUCCESS('예제 데이터를 넣었습니다.'))

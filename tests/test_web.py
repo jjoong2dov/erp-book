@@ -10,6 +10,8 @@ from inventory.models import StockBalance
 from purchase.models import PurchaseOrder
 from sales.models import SalesOrder
 
+from .factories import sample_trades
+
 PW = 'demo-pass-2027'
 TODAY = dt.date.today().isoformat()
 
@@ -123,7 +125,7 @@ class EveryPageOpensTest(TestCase):
 
     def test_pages(self):
         call_command('seed_demo', verbosity=0)
-        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        sample_trades()
         from finance import services as fs
         from masters.models import Item, Partner
         from purchase.models import PurchaseOrder
@@ -147,7 +149,7 @@ class EveryPageOpensTest(TestCase):
 class Ch13ScreensTest(TestCase):
     def setUp(self):
         call_command('seed_demo', verbosity=0)
-        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        sample_trades()
         self.client.login(username='han', password=PW)
 
     def test_purchase_return_adjust_count(self):
@@ -210,7 +212,7 @@ class AttachExcelAuditTest(TestCase):
         self.assertEqual(self.client.get(f'/attach/{a.pk}/').status_code, 404)
 
     def test_excel_and_audit(self):
-        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        sample_trades()
         self.client.login(username='han', password=PW)
         r = self.client.get('/stock/?xlsx=1')
         self.assertEqual(r['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -227,7 +229,7 @@ class AttachExcelAuditTest(TestCase):
 class CloseAndVoucherTest(TestCase):
     def test_close_and_voucher_filter(self):
         call_command('seed_demo', verbosity=0)
-        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        sample_trades()
         self.client.login(username='choi', password=PW)
         r = self.client.get('/vouchers/?kind=PURCHASE&start=2027-03-01&end=2027-03-31')
         self.assertContains(r, '86,000')        # 볼펜 100×500 + 노트 30×1,200
@@ -248,7 +250,7 @@ class CloseAndVoucherTest(TestCase):
 class MovementReportTest(TestCase):
     def test_movement_adds_up(self):
         call_command('seed_demo', verbosity=0)
-        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        sample_trades()
         from inventory.views import movement_rows
         today = dt.date.today()
         rows = {r['item__code']: r for r in movement_rows(today, today)}
@@ -278,7 +280,7 @@ class MenuByPermissionTest(TestCase):
 class ScopeOnChildDocsTest(TestCase):
     def test_receipt_of_hidden_order_is_404(self):
         call_command('seed_demo', verbosity=0)
-        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        sample_trades()
         from purchase.models import Receipt
         rc = Receipt.objects.get()
         jung = User.objects.create_user('jung', password=PW)          # 범위 OWN, 창고 권한
