@@ -8,7 +8,7 @@ class Department(models.Model):
     # 2권에서 부서 트리로 넓힐 자리. 1권에서는 늘 비워 둔다.
     parent = models.ForeignKey('self', on_delete=models.PROTECT, null=True, blank=True,
                                related_name='children')
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, db_default=True)
 
     def __str__(self):
         return self.name
@@ -27,7 +27,7 @@ class DataScope(models.Model):
     OWN, DEPT, ALL = 'OWN', 'DEPT', 'ALL'
     CHOICES = [(OWN, '내 것'), (DEPT, '내 부서'), (ALL, '전체')]
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='data_scope')
-    scope = models.CharField(max_length=4, choices=CHOICES, default=OWN)
+    scope = models.CharField(max_length=4, choices=CHOICES, default=OWN, db_default=OWN)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(scope__in=['OWN', 'DEPT', 'ALL']),

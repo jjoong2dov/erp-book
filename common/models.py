@@ -27,8 +27,8 @@ class CommonCode(models.Model):
     group = models.ForeignKey(CommonCodeGroup, on_delete=models.PROTECT, related_name='codes')
     code = models.CharField(max_length=30)
     name = models.CharField(max_length=100)
-    sort = models.PositiveSmallIntegerField(default=0)
-    is_active = models.BooleanField(default=True)
+    sort = models.PositiveSmallIntegerField(default=0, db_default=0)
+    is_active = models.BooleanField(default=True, db_default=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['group', 'code'], name='uq_common_code')]
@@ -42,7 +42,7 @@ class DocSequence(models.Model):
     """문서 번호 발급기. (종류, 연도)마다 한 줄, 행 잠금으로 겹치지 않게 발급한다."""
     doc_type = models.CharField(max_length=10)
     year = models.PositiveSmallIntegerField()
-    last_no = models.PositiveIntegerField(default=0)
+    last_no = models.PositiveIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['doc_type', 'year'], name='uq_doc_sequence')]

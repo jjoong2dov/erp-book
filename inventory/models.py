@@ -9,9 +9,9 @@ class StockBalance(models.Model):
     """품목·창고별 현재 재고. 입출고는 반드시 이 행을 잠근 뒤 바꾼다."""
     item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name='balances')
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name='balances')
-    qty = models.BigIntegerField(default=0)
-    amount = models.BigIntegerField(default=0)  # 재고 금액(원)
-    avg_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0)  # 이동평균 단가
+    qty = models.BigIntegerField(default=0, db_default=0)
+    amount = models.BigIntegerField(default=0, db_default=0)  # 재고 금액(원)
+    avg_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0, db_default=0)  # 이동평균 단가
 
     class Meta:
         constraints = [
@@ -55,7 +55,7 @@ class StockOpening(Stamped):
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
     qty = models.BigIntegerField()
     unit_cost = models.DecimalField(max_digits=18, decimal_places=4)
-    posted = models.BooleanField(default=False)
+    posted = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         constraints = [
@@ -73,10 +73,10 @@ class ReturnDoc(Stamped):
     partner = models.ForeignKey('masters.Partner', on_delete=models.PROTECT)
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
     return_date = models.DateField()
-    status = models.CharField(max_length=10, default=DRAFT,
+    status = models.CharField(max_length=10, default=DRAFT, db_default=DRAFT,
                               choices=[(DRAFT, '작성'), (CONFIRMED, '확정')])
     reason = models.CharField(max_length=200)
-    total = models.BigIntegerField(default=0)
+    total = models.BigIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(kind__in=['SALES', 'PURCHASE']),
@@ -91,9 +91,9 @@ class ReturnLine(models.Model):
     receipt_line = models.ForeignKey('purchase.ReceiptLine', on_delete=models.PROTECT,
                                      null=True, blank=True, related_name='return_lines')
     qty = models.BigIntegerField()
-    price = models.BigIntegerField(default=0)  # 거래처에 돌려주거나 받을 단가(원)
-    unit_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0)
-    cost_amount = models.BigIntegerField(default=0)
+    price = models.BigIntegerField(default=0, db_default=0)  # 거래처에 돌려주거나 받을 단가(원)
+    unit_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0, db_default=0)
+    cost_amount = models.BigIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [
@@ -112,15 +112,15 @@ class StockAdjustment(Stamped):
     adjust_date = models.DateField()
     reason_code = models.CharField(max_length=20)  # 공통 코드 ADJ_REASON: 파손, 분실, 실사 차이 ...
     memo = models.CharField(max_length=200, blank=True)
-    status = models.CharField(max_length=10, default='DRAFT')
+    status = models.CharField(max_length=10, default='DRAFT', db_default='DRAFT')
 
 
 class AdjustmentLine(models.Model):
     adjustment = models.ForeignKey(StockAdjustment, on_delete=models.CASCADE, related_name='lines')
     item = models.ForeignKey(Item, on_delete=models.PROTECT)
     qty = models.BigIntegerField()  # +늘림 / -줄임
-    unit_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0)
-    amount = models.BigIntegerField(default=0)
+    unit_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0, db_default=0)
+    amount = models.BigIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=~Q(qty=0), name='ck_adj_line_qty')]
@@ -132,7 +132,7 @@ class StockCount(Stamped):
     doc_no = models.CharField(max_length=20, unique=True)
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
     count_date = models.DateField()
-    status = models.CharField(max_length=10, default=OPEN)
+    status = models.CharField(max_length=10, default=OPEN, db_default=OPEN)
     adjustment = models.OneToOneField(StockAdjustment, on_delete=models.PROTECT, null=True, blank=True)
 
     class Meta:

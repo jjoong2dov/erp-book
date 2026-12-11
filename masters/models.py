@@ -13,7 +13,7 @@ class Partner(Stamped):
     name = models.CharField(max_length=100)
     type = models.CharField(max_length=4, choices=TYPES)
     biz_no = models.CharField(max_length=12, blank=True)  # 사업자등록번호 000-00-00000
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, db_default=True)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(type__in=['BUY', 'SELL', 'BOTH']),
@@ -36,7 +36,7 @@ class Item(Stamped):
     name = models.CharField(max_length=100)
     category = models.ForeignKey(ItemCategory, on_delete=models.PROTECT, related_name='items')
     unit_code = models.CharField(max_length=10)  # 공통 코드 UNIT: EA, BOX ...
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True, db_default=True)
 
     def __str__(self):
         return f'{self.code} {self.name}'

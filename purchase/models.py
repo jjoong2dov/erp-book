@@ -14,8 +14,8 @@ class PurchaseOrder(Stamped):
     partner = models.ForeignKey(Partner, on_delete=models.PROTECT, related_name='purchase_orders')
     partner_name = models.CharField(max_length=100)  # 거래 당시 이름
     order_date = models.DateField()
-    status = models.CharField(max_length=10, choices=STATUSES, default=DRAFT)
-    total = models.BigIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=STATUSES, default=DRAFT, db_default=DRAFT)
+    total = models.BigIntegerField(default=0, db_default=0)
     memo = models.CharField(max_length=200, blank=True)
 
     class Meta:
@@ -37,7 +37,7 @@ class PurchaseOrderLine(models.Model):
     qty = models.BigIntegerField()
     price = models.BigIntegerField()
     amount = models.BigIntegerField()
-    received_qty = models.BigIntegerField(default=0)
+    received_qty = models.BigIntegerField(default=0, db_default=0)
 
     @property
     def remaining(self):
@@ -60,9 +60,9 @@ class Receipt(Stamped):
     order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name='receipts')
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
     received_date = models.DateField()
-    status = models.CharField(max_length=10, default=DRAFT,
+    status = models.CharField(max_length=10, default=DRAFT, db_default=DRAFT,
                               choices=[(DRAFT, '작성'), (CONFIRMED, '확정'), (CANCELED, '취소')])
-    total = models.BigIntegerField(default=0)
+    total = models.BigIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [models.CheckConstraint(
@@ -77,7 +77,7 @@ class ReceiptLine(models.Model):
     qty = models.BigIntegerField()
     unit_cost = models.BigIntegerField()  # 발주 단가(원)
     amount = models.BigIntegerField()
-    returned_qty = models.BigIntegerField(default=0)
+    returned_qty = models.BigIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [

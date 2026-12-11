@@ -18,7 +18,7 @@ class TradeVoucher(Stamped):
     supply_amount = models.BigIntegerField()
     vat = models.BigIntegerField()
     total = models.BigIntegerField()
-    paid = models.BigIntegerField(default=0)  # 배분된 수금·지급 합계(부호는 total 과 같음)
+    paid = models.BigIntegerField(default=0, db_default=0)  # 배분된 수금·지급 합계(부호는 total 과 같음)
 
     @property
     def outstanding(self):
@@ -43,8 +43,8 @@ class Payment(Stamped):
     partner = models.ForeignKey('masters.Partner', on_delete=models.PROTECT, related_name='payments')
     paid_date = models.DateField()
     amount = models.BigIntegerField()
-    method_code = models.CharField(max_length=10, default='BANK')  # 공통 코드 PAY_METHOD
-    allocated = models.BigIntegerField(default=0)
+    method_code = models.CharField(max_length=10, default='BANK', db_default='BANK')  # 공통 코드 PAY_METHOD
+    allocated = models.BigIntegerField(default=0, db_default=0)
     memo = models.CharField(max_length=200, blank=True)
 
     class Meta:

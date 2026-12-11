@@ -14,7 +14,7 @@ class ApprovalDoc(Stamped):
     title = models.CharField(max_length=200)
     drafter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                 related_name='drafted_approvals')
-    status = models.CharField(max_length=12, choices=STATUSES, default=IN_PROGRESS)
+    status = models.CharField(max_length=12, choices=STATUSES, default=IN_PROGRESS, db_default=IN_PROGRESS)
     current_step = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
@@ -34,7 +34,7 @@ class ApprovalLine(models.Model):
     step = models.PositiveSmallIntegerField()
     approver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                  related_name='approval_lines')
-    status = models.CharField(max_length=8, default=WAITING)
+    status = models.CharField(max_length=8, default=WAITING, db_default=WAITING)
     acted_at = models.DateTimeField(null=True, blank=True)
     comment = models.CharField(max_length=200, blank=True)
 
