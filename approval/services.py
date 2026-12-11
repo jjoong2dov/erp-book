@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
-from common.services import BusinessError, audit
+from common.services import BusinessError
 from purchase import services as ps
 from purchase.models import PurchaseOrder
 
@@ -84,10 +84,7 @@ def recall(doc_id, user):
     doc.status = 'RECALLED'
     doc.save(update_fields=['status', 'updated_at'])
     ApprovalHistory.objects.create(doc=doc, actor=user, action='RECALL')
-    po = PurchaseOrder.objects.select_for_update().get(pk=doc.order_id)
-    po.status = 'DRAFT'
-    po.save(update_fields=['status'])
-    audit(user, 'RECALL', po, before={'status': 'SUBMITTED'}, after={'status': 'DRAFT'})
+    ps.recall_order(doc.order_id, user)
     return doc
 
 
