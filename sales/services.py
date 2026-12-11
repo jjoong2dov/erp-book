@@ -2,6 +2,7 @@ from django.db import transaction
 from django.db.models import F
 
 from common.services import BusinessError, audit, next_doc_no, use_request_key
+from finance.services import ensure_period_open, make_voucher
 from inventory.models import StockLedger
 from inventory.services import ensure_not_counting, lock_balances, stock_out
 
@@ -69,6 +70,7 @@ def confirm_shipment(shipment_id, user, request_key=None):
     s = Shipment.objects.select_for_update().get(pk=shipment_id)
     if s.status != 'DRAFT':
         raise BusinessError('이미 확정했거나 취소한 출고입니다.')
+    ensure_period_open(s.shipped_date)
     lines = list(s.lines.all())
     ol_ids = sorted(l.order_line_id for l in lines)
     ols = {o.pk: o for o in SalesOrderLine.objects.select_for_update().filter(pk__in=ol_ids).order_by('pk')}
@@ -81,16 +83,18 @@ def confirm_shipment(shipment_id, user, request_key=None):
         ol.save(update_fields=['shipped_qty'])
     ensure_not_counting(s.warehouse_id)
     balances = lock_balances([(l.item_id, s.warehouse_id) for l in lines])
-    cost_total = 0
+    cost_total, sales_total = 0, 0
     for l in lines:
         unit_cost, amount = stock_out(balances[(l.item_id, s.warehouse_id)], l.qty,
                                       StockLedger.SHIP, l.pk, user)
         l.unit_cost, l.amount = unit_cost, amount
         l.save(update_fields=['unit_cost', 'amount'])
         cost_total += amount
+        sales_total += l.qty * ols[l.order_line_id].price
     s.status, s.total, s.updated_by = 'CONFIRMED', cost_total, user
     s.save(update_fields=['status', 'total', 'updated_by', 'updated_at'])
     audit(user, 'CONFIRM', s, after={'doc_no': s.doc_no, 'cost_total': cost_total})
+    make_voucher('SALES', s.order.partner, s.shipped_date, 'SHIPMENT', s.pk, sales_total, user)
     so = s.order
     if not so.lines.filter(shipped_qty__lt=F('qty')).exists():
         so.status = 'CLOSED'
