@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<h4>{{ title }}</h4><p>{{ partner.name }}</p>
+<form method="post">{% csrf_token %}
+<div class="row g-2 mb-2"><div class="col-md-2"><input type="date" class="form-control form-control-sm" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+<div class="col-md-6"><input class="form-control form-control-sm" name="reason" placeholder="반품 사유(필수)"></div></div>
+<table class="table table-sm w-auto"><thead><tr><th>품목</th><th class="num">원래 수량</th><th class="num">이미 반품</th><th>이번 반품</th></tr></thead><tbody>
+{% for l in lines %}<tr><td>{{ l.order_line.item_name }}</td><td class="num">{{ l.qty|won }}</td><td class="num">{{ l.returned_qty|won }}</td>
+<td><input type="number" min="0" class="form-control form-control-sm" name="qty_{{ l.pk }}"></td></tr>{% endfor %}</tbody></table>
+<button class="btn btn-warning btn-sm">반품 확정</button></form>
+{% endblock %}

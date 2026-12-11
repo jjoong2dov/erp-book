@@ -30,7 +30,7 @@
 <table class="table table-sm"><thead><tr><th>번호</th><th>일자</th><th>상태</th><th class="num">금액</th><th></th></tr></thead><tbody>
 {% for r in receipts %}<tr><td>{{ r.doc_no }}</td><td>{{ r.received_date|date:'Y-m-d' }}</td><td>{{ r.get_status_display }}</td><td class="num">{{ r.total|won }}</td>
 <td>{% if r.status == 'DRAFT' %}<form method="post" action="{% url 'receipt_confirm' r.pk %}">{% csrf_token %}<input type="hidden" name="rkey" value="{{ rkey }}-{{ r.pk }}">
-<button class="btn btn-sm btn-success">확정</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">없습니다.</td></tr>{% endfor %}</tbody></table>
+<button class="btn btn-sm btn-success">확정</button></form>{% elif r.status == 'CONFIRMED' %}<a class="btn btn-sm btn-outline-warning" href="{% url 'return_from_receipt' r.pk %}">반품</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">없습니다.</td></tr>{% endfor %}</tbody></table>
 
 <h6>결재</h6>
 <ul>{% for a in approvals %}<li><a href="{% url 'approval_detail' a.pk %}">{{ a.title }}</a> — {{ a.get_status_display }}</li>{% empty %}<li>없습니다.</li>{% endfor %}</ul>

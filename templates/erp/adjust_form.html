@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+<h4>재고 조정</h4>
+<form method="post" class="col-md-6">{% csrf_token %}
+<div class="mb-2"><label class="form-label">일자</label><input type="date" class="form-control" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+<div class="mb-2"><label class="form-label">창고</label><select class="form-select" name="warehouse">{% for w in warehouses %}<option value="{{ w.pk }}">{{ w.name }}</option>{% endfor %}</select></div>
+<div class="mb-2"><label class="form-label">품목</label><select class="form-select" name="item">{% for i in items %}<option value="{{ i.pk }}">{{ i }}</option>{% endfor %}</select></div>
+<div class="mb-2"><label class="form-label">조정 수량 (늘리면 +, 줄이면 -)</label><input type="number" class="form-control" name="qty"></div>
+<div class="mb-2"><label class="form-label">단가 (늘릴 때만, 비우면 평균 단가)</label><input type="number" min="0" class="form-control" name="unit_cost"></div>
+<div class="mb-2"><label class="form-label">사유</label><select class="form-select" name="reason">{% for r in reasons %}<option value="{{ r.code }}">{{ r.name }}</option>{% endfor %}</select></div>
+<div class="mb-2"><label class="form-label">메모</label><input class="form-control" name="memo"></div>
+<button class="btn btn-primary">반영</button></form>
+{% endblock %}

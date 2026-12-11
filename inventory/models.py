@@ -146,5 +146,9 @@ class StockCountLine(models.Model):
     book_qty = models.BigIntegerField()
     counted_qty = models.BigIntegerField(null=True, blank=True)
 
+    @property
+    def diff(self):
+        return None if self.counted_qty is None else self.counted_qty - self.book_qty
+
     class Meta:
         constraints = [models.UniqueConstraint(fields=['count', 'item'], name='uq_count_item')]

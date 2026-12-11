@@ -139,3 +139,33 @@ class EveryPageOpensTest(TestCase):
         for u in urls:
             with self.subTest(url=u):
                 self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class Ch13ScreensTest(TestCase):
+    def setUp(self):
+        call_command('seed_demo', verbosity=0)
+        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        self.client.login(username='han', password=PW)
+
+    def test_purchase_return_adjust_count(self):
+        from masters.models import Item, Warehouse
+        from purchase.models import Receipt
+        pen, wh = Item.objects.get(code='P001'), Warehouse.objects.get(code='W1')
+        rc = Receipt.objects.get()
+        line = rc.lines.get(item=pen)
+        self.assertContains(self.client.get('/po/%d/' % rc.order_id), '반품')
+        r = self.client.post(f'/receipt/{rc.pk}/return/', {'day': '2027-03-03', 'reason': '불량', f'qty_{line.pk}': 10}, follow=True)
+        self.assertContains(r, '반품을 확정')
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 90)
+        r = self.client.post('/adjust/new/', {'day': '2027-03-03', 'warehouse': wh.pk, 'item': pen.pk, 'qty': -2, 'reason': 'BROKEN'}, follow=True)
+        self.assertContains(r, '재고 조정을 반영')
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 88)
+        r = self.client.post('/counts/open/', {'day': '2027-03-04', 'warehouse': wh.pk}, follow=True)
+        self.assertContains(r, '실사를 시작')
+        from inventory.models import StockCount
+        c = StockCount.objects.get()
+        data = {f'cnt_{l.pk}': (85 if l.item_id == pen.pk else l.book_qty) for l in c.lines.all()}
+        self.client.post(f'/counts/{c.pk}/', {**data, 'confirm': '1'})
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 85)
+        for u in ['/returns/', '/adjust/new/', '/counts/', f'/counts/{c.pk}/']:
+            self.assertEqual(self.client.get(u).status_code, 200, u)

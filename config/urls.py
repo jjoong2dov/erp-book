@@ -5,6 +5,7 @@ from django.urls import path
 from approval import views as av
 from common import views as cv
 from finance import views as fv
+from inventory import doc_views as dv
 from inventory import views as iv
 from masters import views as mv
 from purchase import views as pv
@@ -42,6 +43,14 @@ urlpatterns = [
 
     path('stock/', iv.stock_list, name='stock_list'),
     path('stock/<int:item_id>/ledger/', iv.ledger, name='ledger'),
+
+    path('returns/', dv.return_list, name='return_list'),
+    path('shipment/<int:pk>/return/', dv.return_from_shipment, name='return_from_shipment'),
+    path('receipt/<int:pk>/return/', dv.return_from_receipt, name='return_from_receipt'),
+    path('adjust/new/', dv.adjust_new, name='adjust_new'),
+    path('counts/', dv.count_list, name='count_list'),
+    path('counts/open/', dv.count_open, name='count_open'),
+    path('counts/<int:pk>/', dv.count_detail, name='count_detail'),
 
     path('approval/', av.inbox, name='approval_inbox'),
     path('approval/<int:pk>/', av.detail, name='approval_detail'),
