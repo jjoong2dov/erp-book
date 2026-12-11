@@ -23,7 +23,7 @@ ROLES = {
              'finance.add_paymentallocation', 'finance.add_periodclose'],
     '기준정보': ['masters.view_partner', 'masters.change_partner', 'masters.add_partner',
                  'masters.view_item', 'masters.change_item', 'masters.add_item',
-                 'masters.view_partnerprice', 'masters.add_partnerprice'],
+                 'masters.view_partnerprice', 'masters.add_partnerprice', 'masters.change_partnerprice'],
 }
 # (아이디, 성, 이름, 부서, 역할들, 데이터 범위)
 USERS = [

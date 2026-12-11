@@ -285,3 +285,22 @@ class ScopeOnChildDocsTest(TestCase):
         self.client.login(username='jung', password=PW)
         self.assertEqual(self.client.get(f'/receipt/{rc.pk}/return/').status_code, 404)
         self.assertEqual(self.client.post(f'/receipt/{rc.pk}/confirm/').status_code, 404)
+
+
+class PriceEndTest(TestCase):
+    def test_end_then_new_price(self):
+        call_command('seed_demo', verbosity=0)
+        from masters.models import Item, Partner, PartnerPrice
+        from masters.services import price_on
+        v1, pen = Partner.objects.get(code='V001'), Item.objects.get(code='P001')
+        from django.db.backends.postgresql.psycopg_any import DateRange
+        old = PartnerPrice.objects.create(partner=v1, item=pen, kind='BUY', price=500,
+                                          period=DateRange(dt.date(2027, 1, 1), None, '[)'))   # 계속 적용 중
+        self.client.login(username='choi', password=PW)
+        new = {'partner': v1.pk, 'item': pen.pk, 'kind': 'BUY', 'price': 550, 'start': '2027-07-01'}
+        self.assertContains(self.client.post('/prices/new/', new), '겹치는 단가')
+        r = self.client.post(f'/prices/{old.pk}/end/', {'end': '2027-07-01'}, follow=True)
+        self.assertContains(r, '끝 날짜를 정했습니다')
+        self.client.post('/prices/new/', new)
+        self.assertEqual(price_on(v1, pen, 'BUY', dt.date(2027, 6, 30)), old.price)
+        self.assertEqual(price_on(v1, pen, 'BUY', dt.date(2027, 7, 1)), 550)

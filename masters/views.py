@@ -110,3 +110,13 @@ def price_new(request):
         return redirect('price_list')
     return render(request, 'erp/form.html', dict(form=form, title='거래처별 단가'))
 
+
+
+@guarded('masters.change_partnerprice')
+def price_end(request, pk):
+    if request.method == 'POST':
+        import datetime as dt
+        from .services import end_price
+        end_price(pk, dt.date.fromisoformat(request.POST['end']), request.user)
+        messages.success(request, '끝 날짜를 정했습니다. 이제 그날부터의 새 단가를 넣을 수 있습니다.')
+    return redirect('price_list')

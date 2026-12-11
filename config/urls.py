@@ -27,6 +27,7 @@ urlpatterns = [
 
     path('prices/', mv.price_list, name='price_list'),
     path('prices/new/', mv.price_new, name='price_new'),
+    path('prices/<int:pk>/end/', mv.price_end, name='price_end'),
 
     path('po/', pv.po_list, name='po_list'),
     path('po/new/', pv.po_new, name='po_new'),

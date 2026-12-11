@@ -140,3 +140,13 @@ class PartnerPriceTest(FlowMixin, TestCase):
         self.assertEqual((po1.total, po2.total), (480, 520))
         with self.assertRaisesMessage(BusinessError, '단가를 넣거나'):
             ps.create_order(f['buyer'], D, [(f['note'], 1, None)], f['u1'])
+
+
+class MasterInUseTest(FlowMixin, TestCase):
+    def test_used_master_cannot_be_deleted(self):
+        from django.db.models import ProtectedError
+        self.buy(10, 500)
+        with self.assertRaises(ProtectedError):
+            self.f['pen'].delete()
+        with self.assertRaises(ProtectedError):
+            self.f['buyer'].delete()
