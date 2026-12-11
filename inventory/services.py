@@ -71,3 +71,45 @@ def stock_out(balance, qty, source_type, source_line_id, user, moved_at=None, un
     balance.save(update_fields=['qty', 'amount', 'avg_cost'])
     _write(balance, -qty, -amount, unit_cost, source_type, source_line_id, user, moved_at)
     return unit_cost, amount
+
+
+def post_openings(user):
+    """기초 재고 반영. 아직 반영하지 않은 기초 재고를 원장에 한 줄씩 넣는다.
+    트랜잭션 안에서 부른다(관리 명령 post_openings 참고)."""
+    from .models import StockOpening
+    rows = list(StockOpening.objects.select_for_update().filter(posted=False).order_by('pk'))
+    balances = lock_balances([(o.item_id, o.warehouse_id) for o in rows])
+    for o in rows:
+        b = balances[(o.item_id, o.warehouse_id)]
+        if StockLedger.objects.filter(item_id=o.item_id, warehouse_id=o.warehouse_id).exists():
+            raise BusinessError(f'{o.item} 은(는) 이미 거래가 있어 기초 재고를 넣을 수 없습니다. 재고 조정을 쓰세요.')
+        stock_in(b, o.qty, o.unit_cost, StockLedger.OPEN, o.pk, user)
+        o.posted = True
+        o.save(update_fields=['posted'])
+    return len(rows)
+
+
+def reconcile(fix=False):
+    """원장 합계와 잔액이 같은지 대사한다. 다르면 목록을 돌려준다.
+    fix=True 면 잔액을 원장 합계로 다시 만든다(모든 잔액 행을 잠근 상태에서)."""
+    from django.db.models import Sum
+    sums = {(r['item_id'], r['warehouse_id']): (r['q'], r['a']) for r in
+            StockLedger.objects.values('item_id', 'warehouse_id').annotate(q=Sum('qty'), a=Sum('amount'))}
+    diffs = []
+    qs = StockBalance.objects.order_by('item_id', 'warehouse_id')
+    if fix:
+        qs = qs.select_for_update()
+    seen = set()
+    for b in qs:
+        key = (b.item_id, b.warehouse_id)
+        seen.add(key)
+        q, a = sums.get(key, (0, 0))
+        if (b.qty, b.amount) != (q, a):
+            diffs.append((key, (b.qty, b.amount), (q, a)))
+            if fix:
+                b.qty, b.amount = q, a
+                b.avg_cost = Decimal(0) if q == 0 else (Decimal(a) / q).quantize(FOUR, ROUND_HALF_UP)
+                b.save(update_fields=['qty', 'amount', 'avg_cost'])
+    for key in set(sums) - seen:
+        diffs.append((key, None, sums[key]))
+    return diffs
