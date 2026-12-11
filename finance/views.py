@@ -2,6 +2,7 @@ import datetime as dt
 
 from django import forms
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -62,10 +63,11 @@ def payment_new(request):
 def payment_detail(request, pk):
     p = get_object_or_404(Payment, pk=pk)
     if request.method == 'POST':
-        for v in _open_vouchers(p):
-            a = int(request.POST.get(f'amt_{v.pk}') or 0)
-            if a > 0:
-                fs.allocate(p.pk, v.pk, a, request.user)
+        with transaction.atomic():   # 여러 전표에 나눠 맞출 때 하나라도 틀리면 모두 되돌린다
+            for v in _open_vouchers(p):
+                a = int(request.POST.get(f'amt_{v.pk}') or 0)
+                if a > 0:
+                    fs.allocate(p.pk, v.pk, a, request.user)
         messages.success(request, '맞췄습니다.')
         return redirect('payment_detail', pk)
     return render(request, 'erp/payment_detail.html', dict(p=p, vouchers=_open_vouchers(p),
