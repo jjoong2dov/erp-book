@@ -62,6 +62,7 @@ urlpatterns = [
     path('audit/', adv.audit_list, name='audit_list'),
     path('vouchers/', fv.voucher_list, name='voucher_list'),
     path('balances/', fv.balance_list, name='balance_list'),
+    path('close/', fv.close_list, name='close_list'),
     path('payments/new/', fv.payment_new, name='payment_new'),
     path('payments/<int:pk>/', fv.payment_detail, name='payment_detail'),
 ]

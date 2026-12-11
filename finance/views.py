@@ -2,22 +2,35 @@ import datetime as dt
 
 from django import forms
 from django.contrib import messages
+from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 
 from common.web import guarded
 from masters.models import Partner
 
 from . import services as fs
-from .models import Payment, TradeVoucher
+from .models import Payment, PeriodClose, TradeVoucher
 
 
 @guarded('finance.view_tradevoucher')
 def voucher_list(request):
     rows = TradeVoucher.objects.select_related('partner').order_by('-voucher_date', '-id')
-    k = request.GET.get('kind')
-    if k:
-        rows = rows.filter(kind=k)
-    return render(request, 'erp/voucher_list.html', dict(rows=rows[:300], kind=k))
+    g = request.GET
+    if g.get('kind'):
+        rows = rows.filter(kind=g['kind'])
+    if g.get('start'):
+        rows = rows.filter(voucher_date__gte=g['start'])
+    if g.get('end'):
+        rows = rows.filter(voucher_date__lte=g['end'])
+    if g.get('xlsx'):
+        from urllib.parse import quote
+        from common.excel import xlsx_response
+        return xlsx_response(quote('거래전표.xlsx'),
+                             ['번호', '일자', '구분', '거래처', '원문서', '공급가', '부가세', '합계', '결제', '남음'],
+                             [(v.doc_no, v.voucher_date, v.get_kind_display(), v.partner.name, v.source_type,
+                               v.supply_amount, v.vat, v.total, v.paid, v.outstanding) for v in rows])
+    totals = rows.aggregate(s=Sum('supply_amount'), v=Sum('vat'), t=Sum('total'))
+    return render(request, 'erp/voucher_list.html', dict(rows=rows[:300], q=g, totals=totals))
 
 
 @guarded('finance.view_tradevoucher')
@@ -63,3 +76,16 @@ def _open_vouchers(p):
     kind = 'SALES' if p.kind == 'IN' else 'PURCHASE'
     return [v for v in TradeVoucher.objects.filter(partner=p.partner, kind=kind, total__gt=0).order_by('voucher_date', 'id')
             if v.paid < v.total]
+
+
+@guarded('finance.add_periodclose')
+def close_list(request):
+    if request.method == 'POST':
+        ym = request.POST.get('yyyymm', '').replace('-', '')
+        if len(ym) != 6 or not ym.isdigit():
+            messages.error(request, '마감할 달을 고르세요.')
+        else:
+            fs.close_period(ym, request.user)
+            messages.success(request, f'{ym[:4]}-{ym[4:]} 을(를) 마감했습니다. 이 달까지의 거래는 더 확정할 수 없습니다.')
+        return redirect('close_list')
+    return render(request, 'erp/close_list.html', dict(rows=PeriodClose.objects.order_by('-yyyymm')))

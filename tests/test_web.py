@@ -219,3 +219,24 @@ class AttachExcelAuditTest(TestCase):
         self.assertEqual(self.client.get('/audit/').status_code, 403)
         self.client.login(username='admin', password=PW)
         self.assertContains(self.client.get('/audit/?action=CONFIRM'), 'purchase_receipt')
+
+
+class CloseAndVoucherTest(TestCase):
+    def test_close_and_voucher_filter(self):
+        call_command('seed_demo', verbosity=0)
+        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        self.client.login(username='choi', password=PW)
+        r = self.client.get('/vouchers/?kind=PURCHASE&start=2027-03-01&end=2027-03-31')
+        self.assertContains(r, '86,000')        # 볼펜 100×500 + 노트 30×1,200
+        r = self.client.get('/vouchers/?xlsx=1')
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post('/close/', {'yyyymm': '2027-03'}, follow=True)
+        self.assertContains(r, '마감했습니다')
+        from finance import services as fs
+        from common.services import BusinessError
+        from masters.models import Partner
+        with self.assertRaises(BusinessError):
+            fs.record_payment('OUT', Partner.objects.get(code='V001'), dt.date(2027, 3, 31), 1, User.objects.get(username='choi'))
+        self.client.login(username='admin', password=PW)
+        for u in ['/admin/', '/admin/accounts/user/', '/admin/inventory/stockopening/', '/admin/finance/partneropeningbalance/', '/close/']:
+            self.assertEqual(self.client.get(u).status_code, 200, u)

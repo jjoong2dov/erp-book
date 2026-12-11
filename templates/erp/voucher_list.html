@@ -1,8 +1,14 @@
 {% extends 'base.html' %}{% load erp %}
 {% block content %}
-<div class="d-flex mb-2"><h4 class="me-auto">거래 전표</h4>
-<a class="btn btn-sm btn-outline-secondary me-1" href="?kind=SALES">매출</a><a class="btn btn-sm btn-outline-secondary me-1" href="?kind=PURCHASE">매입</a><a class="btn btn-sm btn-outline-secondary" href="?">전체</a></div>
+<h4>거래 전표</h4>
+<form class="row g-2 mb-2"><div class="col-md-2"><select class="form-select form-select-sm" name="kind"><option value="">매입·매출</option>
+<option value="SALES" {% if q.kind == 'SALES' %}selected{% endif %}>매출</option><option value="PURCHASE" {% if q.kind == 'PURCHASE' %}selected{% endif %}>매입</option></select></div>
+<div class="col-md-2"><input type="date" class="form-control form-control-sm" name="start" value="{{ q.start }}"></div>
+<div class="col-md-2"><input type="date" class="form-control form-control-sm" name="end" value="{{ q.end }}"></div>
+<div class="col-md-3"><button class="btn btn-sm btn-outline-secondary">조회</button>
+<button class="btn btn-sm btn-outline-success" name="xlsx" value="1">엑셀로 내려받기</button></div></form>
 <table class="table table-sm"><thead><tr><th>번호</th><th>일자</th><th>구분</th><th>거래처</th><th>원문서</th><th class="num">공급가</th><th class="num">부가세</th><th class="num">합계</th><th class="num">결제</th><th class="num">남음</th></tr></thead><tbody>
 {% for v in rows %}<tr><td>{{ v.doc_no }}</td><td>{{ v.voucher_date|date:'Y-m-d' }}</td><td>{{ v.get_kind_display }}</td><td>{{ v.partner.name }}</td><td>{{ v.source_type }}</td>
-<td class="num">{{ v.supply_amount|won }}</td><td class="num">{{ v.vat|won }}</td><td class="num">{{ v.total|won }}</td><td class="num">{{ v.paid|won }}</td><td class="num">{{ v.outstanding|won }}</td></tr>{% empty %}<tr><td colspan="10">없습니다.</td></tr>{% endfor %}</tbody></table>
+<td class="num">{{ v.supply_amount|won }}</td><td class="num">{{ v.vat|won }}</td><td class="num">{{ v.total|won }}</td><td class="num">{{ v.paid|won }}</td><td class="num">{{ v.outstanding|won }}</td></tr>{% empty %}<tr><td colspan="10">없습니다.</td></tr>{% endfor %}
+<tr class="fw-bold"><td colspan="5">합계</td><td class="num">{{ totals.s|won }}</td><td class="num">{{ totals.v|won }}</td><td class="num">{{ totals.t|won }}</td><td colspan="2"></td></tr></tbody></table>
 {% endblock %}

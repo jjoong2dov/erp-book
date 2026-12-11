@@ -31,7 +31,8 @@
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">돈</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'voucher_list' %}">거래 전표</a></li>
     <li><a class="dropdown-item" href="{% url 'balance_list' %}">거래처 잔액</a></li>
-    <li><a class="dropdown-item" href="{% url 'payment_new' %}">수금·지급 입력</a></li></ul></li>
+    <li><a class="dropdown-item" href="{% url 'payment_new' %}">수금·지급 입력</a></li>
+    <li><a class="dropdown-item" href="{% url 'close_list' %}">월 마감</a></li></ul></li>
   </ul>
   {% if perms.common.view_auditlog %}<a class="nav-link text-light me-3" href="{% url 'audit_list' %}">감사 기록</a>{% endif %}
   <span class="navbar-text me-3">{{ user.last_name }}{{ user.first_name|default:user.username }}</span>
