@@ -3,7 +3,7 @@ from django.db.models import F
 
 from common.services import BusinessError, audit, next_doc_no, use_request_key
 from inventory.models import StockLedger
-from inventory.services import lock_balances, stock_in
+from inventory.services import ensure_not_counting, lock_balances, stock_in
 
 from .models import PurchaseOrder, PurchaseOrderLine, Receipt, ReceiptLine
 
@@ -99,6 +99,7 @@ def confirm_receipt(receipt_id, user, request_key=None):
                                 f'(발주 {ol.qty}, 이미 입고 {ol.received_qty}, 이번 {l.qty})')
         ol.received_qty += l.qty
         ol.save(update_fields=['received_qty'])
+    ensure_not_counting(r.warehouse_id)
     balances = lock_balances([(l.item_id, r.warehouse_id) for l in lines])
     for l in lines:
         stock_in(balances[(l.item_id, r.warehouse_id)], l.qty, l.unit_cost,

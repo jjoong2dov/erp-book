@@ -1,0 +1,69 @@
+from decimal import Decimal
+
+from django.test import TestCase
+
+from common.services import BusinessError
+from inventory import doc_services as ds
+from inventory.models import StockBalance, StockLedger
+from sales import services as ss
+
+from .factories import D
+from .test_flow import FlowMixin
+
+
+class ReturnsTest(FlowMixin, TestCase):
+    def shipped(self, qty):
+        s = self.sell(qty)
+        ss.confirm_shipment(s.pk, self.f['u1'])
+        return s.lines.get()
+
+    def test_sales_return_restores_cost(self):
+        self.buy(10, 500)
+        sl = self.shipped(4)
+        d = ds.create_sales_return(self.f['seller'], self.f['wh'], D, [(sl, 3)], '불량', self.f['u1'])
+        ds.confirm_return(d.pk, self.f['u1'])
+        b = self.bal()
+        self.assertEqual((b.qty, b.amount), (9, 4500))
+        with self.assertRaisesMessage(BusinessError, '반품 가능 수량'):
+            d2 = ds.create_sales_return(self.f['seller'], self.f['wh'], D, [(sl, 2)], '불량', self.f['u1'])
+            ds.confirm_return(d2.pk, self.f['u1'])
+
+    def test_purchase_return_at_receipt_cost(self):
+        po1 = self.buy(10, 500)
+        self.buy(10, 700)   # 20개 12,000 평균 600
+        rl = po1.receipts.get().lines.get()
+        d = ds.create_purchase_return(self.f['buyer'], self.f['wh'], D, [(rl, 5)], '오배송', self.f['u1'])
+        ds.confirm_return(d.pk, self.f['u1'])
+        b = self.bal()
+        self.assertEqual((b.qty, b.amount, b.avg_cost), (15, 9500, Decimal('633.3333')))
+
+    def test_count_blocks_moves_and_adjusts(self):
+        self.buy(10, 500)
+        c = ds.open_count(self.f['wh'], D, self.f['u1'])
+        s = self.sell(1)
+        with self.assertRaisesMessage(BusinessError, '실사 중'):
+            ss.confirm_shipment(s.pk, self.f['u1'])
+        line = c.lines.get()
+        line.counted_qty = 8
+        line.save()
+        ds.confirm_count(c.pk, self.f['u1'])
+        b = self.bal()
+        self.assertEqual((b.qty, b.amount), (8, 4000))
+        ss.confirm_shipment(s.pk, self.f['u1'])   # 실사가 끝나면 다시 된다
+        self.assertEqual(self.bal().qty, 7)
+
+    def test_adjust_needs_cost_when_empty(self):
+        with self.assertRaisesMessage(BusinessError, '단가를 직접'):
+            ds.adjust(self.f['wh'], D, 'FOUND', [(self.f['note'], 3, None)], self.f['u1'])
+        ds.adjust(self.f['wh'], D, 'FOUND', [(self.f['note'], 3, 1000)], self.f['u1'])
+        b = StockBalance.objects.get(item=self.f['note'])
+        self.assertEqual((b.qty, b.amount), (3, 3000))
+
+    def test_ledger_matches_balance(self):
+        self.buy(10, 500)
+        self.shipped(3)
+        ds.adjust(self.f['wh'], D, 'BROKEN', [(self.f['pen'], -1, None)], self.f['u1'])
+        led = StockLedger.objects.filter(item=self.f['pen'])
+        b = self.bal()
+        self.assertEqual(sum(l.qty for l in led), b.qty)
+        self.assertEqual(sum(l.amount for l in led), b.amount)

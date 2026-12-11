@@ -3,7 +3,7 @@ from django.db.models import F
 
 from common.services import BusinessError, audit, next_doc_no, use_request_key
 from inventory.models import StockLedger
-from inventory.services import lock_balances, stock_out
+from inventory.services import ensure_not_counting, lock_balances, stock_out
 
 from .models import SalesOrder, SalesOrderLine, Shipment, ShipmentLine
 
@@ -79,6 +79,7 @@ def confirm_shipment(shipment_id, user, request_key=None):
                                 f'(주문 {ol.qty}, 이미 출고 {ol.shipped_qty}, 이번 {l.qty})')
         ol.shipped_qty += l.qty
         ol.save(update_fields=['shipped_qty'])
+    ensure_not_counting(s.warehouse_id)
     balances = lock_balances([(l.item_id, s.warehouse_id) for l in lines])
     cost_total = 0
     for l in lines:

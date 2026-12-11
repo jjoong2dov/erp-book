@@ -1,0 +1,141 @@
+"""13장: 반품·재고 조정·실사."""
+from decimal import Decimal
+
+from django.db import transaction
+
+from common.services import BusinessError, audit, next_doc_no
+
+from .models import (AdjustmentLine, ReturnDoc, ReturnLine, StockAdjustment, StockBalance,
+                     StockCount, StockCountLine, StockLedger)
+from .services import ensure_not_counting, lock_balances, stock_in, stock_out
+
+
+@transaction.atomic
+def create_sales_return(partner, warehouse, day, lines, reason, user):
+    """lines: [(shipment_line, qty), ...] 원출고 줄을 반드시 지정한다."""
+    d = ReturnDoc.objects.create(doc_no=next_doc_no('SR', day), kind='SALES', partner=partner,
+                                 warehouse=warehouse, return_date=day, reason=reason,
+                                 created_by=user, updated_by=user)
+    for sl, qty in lines:
+        if sl.shipment.order.partner_id != partner.pk:
+            raise BusinessError('다른 거래처의 출고입니다.')
+        ReturnLine.objects.create(doc=d, item_id=sl.item_id, shipment_line=sl, qty=qty,
+                                  price=sl.order_line.price)
+    return d
+
+
+@transaction.atomic
+def create_purchase_return(partner, warehouse, day, lines, reason, user):
+    """lines: [(receipt_line, qty), ...]"""
+    d = ReturnDoc.objects.create(doc_no=next_doc_no('PR', day), kind='PURCHASE', partner=partner,
+                                 warehouse=warehouse, return_date=day, reason=reason,
+                                 created_by=user, updated_by=user)
+    for rl, qty in lines:
+        if rl.receipt.order.partner_id != partner.pk:
+            raise BusinessError('다른 거래처의 입고입니다.')
+        ReturnLine.objects.create(doc=d, item_id=rl.item_id, receipt_line=rl, qty=qty,
+                                  price=rl.unit_cost)
+    return d
+
+
+@transaction.atomic
+def confirm_return(doc_id, user):
+    from purchase.models import ReceiptLine
+    from sales.models import ShipmentLine
+    d = ReturnDoc.objects.select_for_update().get(pk=doc_id)
+    if d.status != 'DRAFT':
+        raise BusinessError('이미 확정한 반품입니다.')
+    ensure_not_counting(d.warehouse_id)
+    lines = list(d.lines.all())
+    # 원문서 줄 잠그고 반품 가능 수량 확인
+    if d.kind == 'SALES':
+        src = {x.pk: x for x in ShipmentLine.objects.select_for_update()
+               .filter(pk__in=sorted(l.shipment_line_id for l in lines)).order_by('pk')}
+        key = 'shipment_line_id'
+    else:
+        src = {x.pk: x for x in ReceiptLine.objects.select_for_update()
+               .filter(pk__in=sorted(l.receipt_line_id for l in lines)).order_by('pk')}
+        key = 'receipt_line_id'
+    for l in lines:
+        o = src[getattr(l, key)]
+        if o.returned_qty + l.qty > o.qty:
+            raise BusinessError(f'반품 가능 수량을 넘었습니다. (원래 {o.qty}, 이미 반품 {o.returned_qty}, 이번 {l.qty})')
+        o.returned_qty += l.qty
+        o.save(update_fields=['returned_qty'])
+    balances = lock_balances([(l.item_id, d.warehouse_id) for l in lines])
+    total = 0
+    for l in lines:
+        b, o = balances[(l.item_id, d.warehouse_id)], src[getattr(l, key)]
+        if d.kind == 'SALES':
+            # 판매 반품: 나갈 때의 원가 그대로 되돌려 넣는다
+            amount = stock_in(b, l.qty, o.unit_cost, StockLedger.SALES_RET, l.pk, user)
+            l.unit_cost, l.cost_amount = o.unit_cost, amount
+        else:
+            # 구매 반품: 들어올 때의 단가로 뺀다
+            unit_cost, amount = stock_out(b, l.qty, StockLedger.PURCH_RET, l.pk, user,
+                                          unit_cost=o.unit_cost)
+            l.unit_cost, l.cost_amount = unit_cost, amount
+        l.save(update_fields=['unit_cost', 'cost_amount'])
+        total += l.qty * l.price
+    d.status, d.total, d.updated_by = 'CONFIRMED', total, user
+    d.save(update_fields=['status', 'total', 'updated_by', 'updated_at'])
+    audit(user, 'CONFIRM', d, after={'doc_no': d.doc_no, 'total': total})
+    return d
+
+
+@transaction.atomic
+def adjust(warehouse, day, reason_code, lines, user, memo=''):
+    """재고 조정 즉시 확정. lines: [(item, qty, unit_cost or None), ...]
+    늘릴 때 단가를 안 주면 현재 평균 단가, 재고가 0이면 단가를 꼭 줘야 한다."""
+    ensure_not_counting(warehouse.pk)
+    return _adjust(warehouse, day, reason_code, lines, user, memo)
+
+
+def _adjust(warehouse, day, reason_code, lines, user, memo):
+    a = StockAdjustment.objects.create(doc_no=next_doc_no('AJ', day), warehouse=warehouse,
+                                       adjust_date=day, reason_code=reason_code, memo=memo,
+                                       status='CONFIRMED', created_by=user, updated_by=user)
+    balances = lock_balances([(it.pk, warehouse.pk) for it, _, _ in lines])
+    for item, qty, unit_cost in lines:
+        b = balances[(item.pk, warehouse.pk)]
+        line = AdjustmentLine.objects.create(adjustment=a, item=item, qty=qty)
+        if qty > 0:
+            cost = unit_cost if unit_cost is not None else b.avg_cost
+            if b.qty == 0 and unit_cost is None:
+                raise BusinessError(f'{item.name}: 재고가 0이라 단가를 직접 넣어야 합니다.')
+            amount = stock_in(b, qty, cost, StockLedger.ADJUST, line.pk, user)
+            line.unit_cost, line.amount = Decimal(cost), amount
+        else:
+            cost, amount = stock_out(b, -qty, StockLedger.ADJUST, line.pk, user)
+            line.unit_cost, line.amount = cost, -amount
+        line.save(update_fields=['unit_cost', 'amount'])
+    audit(user, 'ADJUST', a, after={'doc_no': a.doc_no, 'reason': reason_code})
+    return a
+
+
+@transaction.atomic
+def open_count(warehouse, day, user):
+    """실사 시작: 지금 장부 수량을 적어 두고, 이 창고 입출고를 막는다."""
+    c = StockCount.objects.create(doc_no=next_doc_no('SC', day), warehouse=warehouse,
+                                  count_date=day, created_by=user, updated_by=user)
+    for b in StockBalance.objects.filter(warehouse=warehouse).order_by('item_id'):
+        StockCountLine.objects.create(count=c, item_id=b.item_id, book_qty=b.qty)
+    return c
+
+
+@transaction.atomic
+def confirm_count(count_id, user):
+    """실사 확정: 센 수량과 장부 차이를 조정 문서 하나로 반영하고 입출고 제한을 푼다."""
+    c = StockCount.objects.select_for_update().get(pk=count_id)
+    if c.status != 'OPEN':
+        raise BusinessError('이미 확정한 실사입니다.')
+    lines = list(c.lines.select_related('item'))
+    if any(l.counted_qty is None for l in lines):
+        raise BusinessError('세지 않은 품목이 있습니다.')
+    diffs = [(l.item, l.counted_qty - l.book_qty, None) for l in lines if l.counted_qty != l.book_qty]
+    if diffs:
+        c.adjustment = _adjust(c.warehouse, c.count_date, 'COUNT', diffs, user, memo=c.doc_no)
+    c.status, c.updated_by = 'CONFIRMED', user
+    c.save(update_fields=['status', 'adjustment', 'updated_by', 'updated_at'])
+    audit(user, 'CONFIRM', c, after={'doc_no': c.doc_no, 'diff_lines': len(diffs)})
+    return c

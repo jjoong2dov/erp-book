@@ -44,22 +44,30 @@ def stock_in(balance, qty, unit_cost, source_type, source_line_id, user, moved_a
     return amount
 
 
-def stock_out(balance, qty, source_type, source_line_id, user, moved_at=None):
+def ensure_not_counting(warehouse_id):
+    from .models import StockCount
+    if StockCount.objects.filter(warehouse_id=warehouse_id, status='OPEN').exists():
+        raise BusinessError('재고 실사 중인 창고입니다. 실사를 확정한 뒤 처리하세요.')
+
+
+def stock_out(balance, qty, source_type, source_line_id, user, moved_at=None, unit_cost=None):
     """나감: 현재 이동평균 단가로 원가를 계산. 재고보다 많이 나갈 수 없다.
     마지막 남은 수량이 모두 나가면 남은 금액을 통째로 빼서 원 단위 찌꺼기를 남기지 않는다."""
     if qty <= 0:
         raise BusinessError('출고 수량은 0보다 커야 합니다.')
     if qty > balance.qty:
         raise BusinessError(f'재고가 부족합니다. (현재 {balance.qty}, 요청 {qty})')
-    unit_cost = balance.avg_cost
+    # 구매 반품처럼 원래 들어온 단가로 빼야 할 때는 unit_cost 를 넘긴다
+    unit_cost = balance.avg_cost if unit_cost is None else Decimal(unit_cost)
     if qty == balance.qty:
         amount = balance.amount
     else:
         amount = int((unit_cost * qty).quantize(Decimal('1'), ROUND_HALF_UP))
+    amount = min(amount, balance.amount)  # 금액이 음수로 가지 않게
     balance.qty -= qty
     balance.amount -= amount
-    if balance.qty == 0:
-        balance.avg_cost = Decimal(0)
+    balance.avg_cost = (Decimal(0) if balance.qty == 0 else
+                        (Decimal(balance.amount) / balance.qty).quantize(FOUR, ROUND_HALF_UP))
     balance.save(update_fields=['qty', 'amount', 'avg_cost'])
     _write(balance, -qty, -amount, unit_cost, source_type, source_line_id, user, moved_at)
     return unit_cost, amount

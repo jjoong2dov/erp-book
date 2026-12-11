@@ -10,7 +10,7 @@ from sales import services as ss
 from .factories import D, base
 
 
-class FlowTest(TestCase):
+class FlowMixin:
     def setUp(self):
         self.f = base()
 
@@ -32,6 +32,8 @@ class FlowTest(TestCase):
     def bal(self):
         return StockBalance.objects.get(item=self.f['pen'], warehouse=self.f['wh'])
 
+
+class FlowTest(FlowMixin, TestCase):
     def test_doc_numbers(self):
         po1 = self.buy(10, 500)
         po2 = self.buy(10, 500)
