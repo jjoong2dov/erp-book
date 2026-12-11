@@ -1,0 +1,108 @@
+"""화면을 실제로 눌러 보는 시험: 로그인 → 발주 → 결재 → 입고 → 수주 → 출고 → 수금."""
+import datetime as dt
+
+from django.core.management import call_command
+from django.test import TestCase
+
+from accounts.models import User
+from finance.models import TradeVoucher
+from inventory.models import StockBalance
+from purchase.models import PurchaseOrder
+from sales.models import SalesOrder
+
+PW = 'demo-pass-2027'
+TODAY = dt.date.today().isoformat()
+
+
+def lines(*rows):
+    d = {'form-TOTAL_FORMS': '5', 'form-INITIAL_FORMS': '0', 'form-MIN_NUM_FORMS': '0', 'form-MAX_NUM_FORMS': '1000'}
+    for i, (item, qty, price) in enumerate(rows):
+        d.update({f'form-{i}-item': item, f'form-{i}-qty': qty, f'form-{i}-price': price})
+    return d
+
+
+class WebFlowTest(TestCase):
+    def setUp(self):
+        call_command('seed_demo', verbosity=0)
+        self.u = {u.username: u for u in User.objects.all()}
+
+    def login(self, name):
+        self.client.logout()
+        self.assertTrue(self.client.login(username=name, password=PW))
+
+    def test_full_flow_through_screens(self):
+        from masters.models import Item, Partner, Warehouse
+        pen, v1, c1 = Item.objects.get(code='P001'), Partner.objects.get(code='V001'), Partner.objects.get(code='C001')
+        wh = Warehouse.objects.get(code='W1')
+
+        self.login('kim')
+        r = self.client.post('/po/new/', {'partner': v1.pk, 'order_date': TODAY, **lines((pen.pk, 100, 300))})
+        po = PurchaseOrder.objects.get()
+        self.assertRedirects(r, f'/po/{po.pk}/')
+        self.client.post(f'/po/{po.pk}/submit/', {'approver': [self.u['lee'].pk]})
+        doc = po.approvals.get()
+
+        self.login('lee')
+        self.assertContains(self.client.get('/approval/'), po.doc_no)
+        self.client.post(f'/approval/{doc.pk}/approve/', {'comment': '좋습니다'})
+        po.refresh_from_db()
+        self.assertEqual(po.status, 'APPROVED')
+
+        self.login('han')
+        self.client.post(f'/po/{po.pk}/receipt/', {'day': TODAY, 'warehouse': wh.pk, f'qty_{po.lines.get().pk}': 100})
+        rc = po.receipts.get()
+        self.client.post(f'/receipt/{rc.pk}/confirm/', {'rkey': 'a1'})
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 100)
+
+        self.login('park')
+        self.client.post('/so/new/', {'partner': c1.pk, 'order_date': TODAY, **lines((pen.pk, 40, 500))})
+        so = SalesOrder.objects.get()
+        self.client.post(f'/so/{so.pk}/confirm/')
+
+        self.login('han')
+        self.client.post(f'/so/{so.pk}/shipment/', {'day': TODAY, 'warehouse': wh.pk, f'qty_{so.lines.get().pk}': 40})
+        sh = so.shipments.get()
+        self.client.post(f'/shipment/{sh.pk}/confirm/', {'rkey': 'b1'})
+        r = self.client.post(f'/shipment/{sh.pk}/confirm/', {'rkey': 'b1'}, follow=True)  # 두 번 누름
+        self.assertContains(r, '이미 처리한 요청')
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 60)
+
+        self.login('choi')
+        self.client.post('/payments/new/', {'kind': 'IN', 'partner': c1.pk, 'day': TODAY, 'amount': 10000})
+        from finance.models import Payment
+        p = Payment.objects.get()
+        v = TradeVoucher.objects.get(kind='SALES')
+        self.client.post(f'/payments/{p.pk}/', {f'amt_{v.pk}': 10000})
+        self.assertContains(self.client.get('/balances/'), '12,000')  # 22,000 - 10,000
+
+    def test_permissions_and_scope(self):
+        self.login('park')
+        self.assertEqual(self.client.get('/po/').status_code, 403)       # 영업은 발주 못 봄
+        self.assertEqual(self.client.get('/vouchers/').status_code, 403)
+        self.client.logout()
+        self.assertRedirects(self.client.get('/po/'), '/login/?next=/po/')
+
+    def test_other_users_order_hidden(self):
+        from masters.models import Item, Partner
+        pen, c1 = Item.objects.get(code='P001'), Partner.objects.get(code='C001')
+        self.login('park')
+        self.client.post('/so/new/', {'partner': c1.pk, 'order_date': TODAY, **lines((pen.pk, 1, 500))})
+        so = SalesOrder.objects.get()
+        park2 = User.objects.create_user('jung', password=PW, department=self.u['park'].department)
+        park2.groups.set(self.u['park'].groups.all())
+        self.login('jung')                                               # 데이터 범위 OWN(기본)
+        self.assertEqual(self.client.get(f'/so/{so.pk}/').status_code, 404)
+
+    def test_retired_user_open_session_is_cut(self):
+        self.login('kim')
+        self.assertEqual(self.client.get('/po/').status_code, 200)
+        u = self.u['kim']
+        u.is_active = False                     # 퇴사 처리
+        u.save()
+        self.assertRedirects(self.client.get('/po/'), '/login/?next=/po/')  # 이미 열린 로그인도 끊김
+
+    def test_retired_user_cannot_login(self):
+        u = self.u['kim']
+        u.is_active = False
+        u.save()
+        self.assertFalse(self.client.login(username='kim', password=PW))

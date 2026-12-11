@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<h4>{{ p.get_kind_display }} {{ p.doc_no }}</h4>
+<p>{{ p.partner.name }} · {{ p.paid_date|date:'Y-m-d' }} · 금액 {{ p.amount|won }}원 · 맞춘 금액 {{ p.allocated|won }}원</p>
+<h6>맞출 전표</h6>
+<form method="post">{% csrf_token %}
+<table class="table table-sm w-auto"><thead><tr><th>전표</th><th>일자</th><th class="num">합계</th><th class="num">남음</th><th>이번에 맞출 금액</th></tr></thead><tbody>
+{% for v in vouchers %}<tr><td>{{ v.doc_no }}</td><td>{{ v.voucher_date|date:'Y-m-d' }}</td><td class="num">{{ v.total|won }}</td><td class="num">{{ v.outstanding|won }}</td>
+<td><input type="number" min="0" class="form-control form-control-sm" name="amt_{{ v.pk }}"></td></tr>{% empty %}<tr><td colspan="5">남은 전표가 없습니다.</td></tr>{% endfor %}</tbody></table>
+<button class="btn btn-primary btn-sm">맞추기</button></form>
+<h6 class="mt-3">맞춘 내역</h6>
+<ul>{% for a in allocations %}<li>{{ a.voucher.doc_no }} {{ a.amount|won }}원</li>{% empty %}<li>없습니다.</li>{% endfor %}</ul>
+{% endblock %}

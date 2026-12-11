@@ -20,6 +20,10 @@ class TradeVoucher(Stamped):
     total = models.BigIntegerField()
     paid = models.BigIntegerField(default=0)  # 배분된 수금·지급 합계(부호는 total 과 같음)
 
+    @property
+    def outstanding(self):
+        return self.total - self.paid
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['source_type', 'source_id'], name='uq_voucher_source'),

@@ -1,0 +1,41 @@
+"""화면 공통: 데이터 범위 거르기, 업무 오류를 화면 메시지로."""
+from functools import wraps
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.shortcuts import redirect
+
+from .services import BusinessError
+
+
+def scope_of(user):
+    if user.is_superuser:
+        return 'ALL'
+    ds = getattr(user, 'data_scope', None)
+    return ds.scope if ds else 'OWN'
+
+
+def scoped(qs, user):
+    """내 것 / 내 부서 / 전체. 목록과 상세 모두 이걸 거쳐야 다른 부서 문서를 못 연다."""
+    s = scope_of(user)
+    if s == 'ALL':
+        return qs
+    if s == 'DEPT' and user.department_id:
+        return qs.filter(created_by__department_id=user.department_id)
+    return qs.filter(created_by=user)
+
+
+def guarded(perm):
+    """로그인 + 기능 권한 + 업무 오류 처리를 한 번에."""
+    def deco(view):
+        @login_required
+        @permission_required(perm, raise_exception=True)
+        @wraps(view)
+        def inner(request, *a, **kw):
+            try:
+                return view(request, *a, **kw)
+            except BusinessError as e:
+                messages.error(request, str(e))
+                return redirect(request.META.get('HTTP_REFERER') or 'home')
+        return inner
+    return deco

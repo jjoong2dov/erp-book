@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<h4>{{ title }}</h4>
+<form method="post">{% csrf_token %}
+<div class="row mb-3">{% for f in head %}<div class="col-md-3"><label class="form-label">{{ f.label }}</label>{{ f|add_class }}
+{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}</div>
+{{ lines.management_form }}
+<table class="table table-sm"><thead><tr><th>품목</th><th>수량</th><th>단가(원, 부가세 별도)</th></tr></thead><tbody>
+{% for f in lines %}<tr><td>{{ f.item|add_class }}</td><td>{{ f.qty|add_class }}</td><td>{{ f.price|add_class }}</td></tr>
+{% if f.non_field_errors %}<tr><td colspan="3" class="text-danger small">{{ f.non_field_errors|join:' ' }}</td></tr>{% endif %}{% endfor %}
+</tbody></table>
+<button class="btn btn-primary">저장</button></form>
+{% endblock %}

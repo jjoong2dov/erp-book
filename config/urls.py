@@ -1,22 +1,51 @@
-"""
-URL configuration for config project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
 from django.contrib import admin
+from django.contrib.auth import views as auth
 from django.urls import path
 
+from approval import views as av
+from common import views as cv
+from finance import views as fv
+from inventory import views as iv
+from masters import views as mv
+from purchase import views as pv
+from sales import views as sv
+
 urlpatterns = [
+    path('', cv.home, name='home'),
+    path('login/', auth.LoginView.as_view(), name='login'),
+    path('logout/', auth.LogoutView.as_view(), name='logout'),
     path('admin/', admin.site.urls),
+
+    path('partners/', mv.partner_list, name='partner_list'),
+    path('partners/new/', mv.partner_edit, name='partner_new'),
+    path('partners/<int:pk>/', mv.partner_edit, name='partner_edit'),
+    path('items/', mv.item_list, name='item_list'),
+    path('items/new/', mv.item_edit, name='item_new'),
+    path('items/<int:pk>/', mv.item_edit, name='item_edit'),
+
+    path('po/', pv.po_list, name='po_list'),
+    path('po/new/', pv.po_new, name='po_new'),
+    path('po/<int:pk>/', pv.po_detail, name='po_detail'),
+    path('po/<int:pk>/submit/', pv.po_submit, name='po_submit'),
+    path('po/<int:pk>/receipt/', pv.receipt_new, name='receipt_new'),
+    path('receipt/<int:pk>/confirm/', pv.receipt_confirm, name='receipt_confirm'),
+
+    path('so/', sv.so_list, name='so_list'),
+    path('so/new/', sv.so_new, name='so_new'),
+    path('so/<int:pk>/', sv.so_detail, name='so_detail'),
+    path('so/<int:pk>/confirm/', sv.so_confirm, name='so_confirm'),
+    path('so/<int:pk>/shipment/', sv.shipment_new, name='shipment_new'),
+    path('shipment/<int:pk>/confirm/', sv.shipment_confirm, name='shipment_confirm'),
+
+    path('stock/', iv.stock_list, name='stock_list'),
+    path('stock/<int:item_id>/ledger/', iv.ledger, name='ledger'),
+
+    path('approval/', av.inbox, name='approval_inbox'),
+    path('approval/<int:pk>/', av.detail, name='approval_detail'),
+    path('approval/<int:pk>/<str:action>/', av.act, name='approval_act'),
+
+    path('vouchers/', fv.voucher_list, name='voucher_list'),
+    path('balances/', fv.balance_list, name='balance_list'),
+    path('payments/new/', fv.payment_new, name='payment_new'),
+    path('payments/<int:pk>/', fv.payment_detail, name='payment_detail'),
 ]

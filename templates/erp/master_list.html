@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<div class="d-flex mb-2"><h4 class="me-auto">{{ title }}</h4>
+<form class="d-flex me-2"><input class="form-control form-control-sm me-1" name="q" value="{{ q }}" placeholder="코드·이름"><button class="btn btn-sm btn-outline-secondary">찾기</button></form>
+<a class="btn btn-sm btn-primary" href="{% url new_url %}">새로 만들기</a></div>
+<table class="table table-sm table-hover"><thead><tr>{% for k, label in cols %}<th>{{ label }}</th>{% endfor %}<th></th></tr></thead>
+<tbody>{% for r in rows %}<tr>{% for k, label in cols %}<td>{{ r|attr:k }}</td>{% endfor %}
+<td><a href="{% url edit_url r.pk %}">고치기</a></td></tr>{% empty %}<tr><td colspan="9">없습니다.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

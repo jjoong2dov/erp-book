@@ -36,6 +36,10 @@ class SalesOrderLine(models.Model):
     amount = models.BigIntegerField()
     shipped_qty = models.BigIntegerField(default=0)
 
+    @property
+    def remaining(self):
+        return self.qty - self.shipped_qty
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['order', 'line_no'], name='uq_so_line'),
