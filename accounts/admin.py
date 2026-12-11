@@ -9,6 +9,23 @@ class ErpUserAdmin(UserAdmin):
     fieldsets = UserAdmin.fieldsets + (('회사 정보', {'fields': ('employee_no', 'department', 'position_code', 'retired_at')}),)
     list_display = ('username', 'last_name', 'first_name', 'department', 'is_active')
     list_filter = ('department', 'is_active', 'groups')
+    actions = ['retire_today']
+
+    @admin.action(description='퇴사 처리(오늘)')
+    def retire_today(self, request, queryset):
+        import datetime as dt
+        from common.services import BusinessError
+        from .services import retire
+        for u in queryset:
+            try:
+                waiting = retire(u, dt.date.today(), request.user)
+            except BusinessError as e:
+                self.message_user(request, f'{u.username}: {e}', level='error')
+                continue
+            msg = f'{u.username} 퇴사 처리.'
+            if waiting:
+                msg += ' 이 사람 차례에서 멈춘 결재: ' + ', '.join(d.title for d in waiting) + ' — 회수 후 다시 올리세요.'
+            self.message_user(request, msg)
 
 
 admin.site.register(Department)
