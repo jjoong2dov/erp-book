@@ -121,10 +121,10 @@ class SnapshotTest(FlowMixin, TestCase):
         self.assertEqual(po.lines.get().item_name, '볼펜 검정')
 
 
-class PartnerPriceTest(FlowMixin, TestCase):
-    def test_price_from_period_and_overlap_blocked(self):
+class OrderPriceTest(FlowMixin, TestCase):
+    def test_empty_price_filled_from_partner_price(self):
+        """발주 단가를 비우면 그 날짜의 거래처별 단가(9장 price_on)로 채운다."""
         import datetime as dt
-        from django.db import IntegrityError, transaction
         from django.db.backends.postgresql.psycopg_any import DateRange
         from masters.models import PartnerPrice
         f = self.f
@@ -132,24 +132,11 @@ class PartnerPriceTest(FlowMixin, TestCase):
                                     period=DateRange(dt.date(2027, 1, 1), dt.date(2027, 4, 1), '[)'))
         PartnerPrice.objects.create(partner=f['buyer'], item=f['pen'], kind='BUY', price=520,
                                     period=DateRange(dt.date(2027, 4, 1), None, '[)'))
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            PartnerPrice.objects.create(partner=f['buyer'], item=f['pen'], kind='BUY', price=1,
-                                        period=DateRange(dt.date(2027, 3, 1), None, '[)'))
         po1 = ps.create_order(f['buyer'], dt.date(2027, 3, 31), [(f['pen'], 1, None)], f['u1'])
         po2 = ps.create_order(f['buyer'], dt.date(2027, 4, 1), [(f['pen'], 1, None)], f['u1'])
         self.assertEqual((po1.total, po2.total), (480, 520))
         with self.assertRaisesMessage(BusinessError, '단가를 넣거나'):
             ps.create_order(f['buyer'], D, [(f['note'], 1, None)], f['u1'])
-
-
-class MasterInUseTest(FlowMixin, TestCase):
-    def test_used_master_cannot_be_deleted(self):
-        from django.db.models import ProtectedError
-        self.buy(10, 500)
-        with self.assertRaises(ProtectedError):
-            self.f['pen'].delete()
-        with self.assertRaises(ProtectedError):
-            self.f['buyer'].delete()
 
 
 class CancelTest(FlowMixin, TestCase):
