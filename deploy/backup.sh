@@ -2,6 +2,7 @@
 # 19장: DB 와 첨부파일 백업. erp 사용자의 cron 에서 매일 밤: 30 1 * * * /srv/erp/app/deploy/backup.sh >> /srv/erp/backup/backup.log 2>&1
 # 접속 정보는 /srv/erp/erp.env(ENV_FILE)에서 읽는다. BACKUP_DIR(기본 /srv/erp/backup), KEEP_DAYS(기본 30)
 set -euo pipefail
+cd /                             # 어느 폴더에서 불러도(erp 가 못 들어가는 곳이어도) 되게
 ENV_FILE=${ENV_FILE:-/srv/erp/erp.env}
 if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi
 export PGPASSWORD=${ERP_DB_PASSWORD:-}     # pg_dump 는 ERP_ 변수를 모른다
