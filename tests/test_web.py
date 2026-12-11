@@ -116,3 +116,26 @@ class WebFlowTest(TestCase):
         r = self.client.post('/prices/new/', {**d, 'start': '2027-06-01', 'end': ''})
         self.assertContains(r, '적용 기간이 겹치는 단가')
         self.assertRedirects(self.client.post('/prices/new/', {**d, 'start': '2027-07-01', 'end': ''}), '/prices/')
+
+
+class EveryPageOpensTest(TestCase):
+    """메뉴의 모든 화면이 관리자에게 열리는지(템플릿 오류를 잡는 그물)."""
+
+    def test_pages(self):
+        call_command('seed_demo', verbosity=0)
+        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        from finance import services as fs
+        from masters.models import Item, Partner
+        from purchase.models import PurchaseOrder
+        self.client.login(username='admin', password=PW)
+        admin = User.objects.get(username='admin')
+        pay = fs.record_payment('OUT', Partner.objects.get(code='V001'), dt.date(2027, 3, 2), 1000, admin)
+        po = PurchaseOrder.objects.get()
+        urls = ['/', '/partners/', '/partners/new/', f'/partners/{Partner.objects.first().pk}/',
+                '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
+                '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
+                f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/approval/', '/vouchers/',
+                '/balances/', '/payments/new/', f'/payments/{pay.pk}/', '/login/']
+        for u in urls:
+            with self.subTest(url=u):
+                self.assertEqual(self.client.get(u).status_code, 200, u)
