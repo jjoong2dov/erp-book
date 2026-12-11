@@ -107,3 +107,15 @@ class FlowTest(FlowMixin, TestCase):
     def test_wrong_partner_type(self):
         with self.assertRaisesMessage(BusinessError, '매입처로 쓸 수 없는'):
             ps.create_order(self.f['seller'], D, [(self.f['pen'], 1, 1)], self.f['u1'])
+
+
+class SnapshotTest(FlowMixin, TestCase):
+    def test_renaming_master_keeps_old_documents(self):
+        po = self.buy(10, 500)
+        self.f['pen'].name = '볼펜 검정 0.7'
+        self.f['pen'].save()
+        self.f['buyer'].name = '가나문구유통'
+        self.f['buyer'].save()
+        po.refresh_from_db()
+        self.assertEqual(po.partner_name, '가나문구')
+        self.assertEqual(po.lines.get().item_name, '볼펜 검정')
