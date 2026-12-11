@@ -6,7 +6,7 @@ from accounts.models import DataScope, Department, User
 from accounts.services import retire
 from approval import services as ap
 from common.services import BusinessError
-from common.web import scoped
+from common.web import scope_of, scoped
 from purchase import services as ps
 from purchase.models import PurchaseOrder
 
@@ -30,6 +30,13 @@ class RetireAndScopeTest(TestCase):
             retire(self.f['u2'], dt.date(2027, 3, 31), self.admin)
         with self.assertRaisesMessage(BusinessError, '자기 자신'):
             retire(self.admin, dt.date(2027, 3, 31), self.admin)
+
+    def test_scope_of(self):
+        u1 = self.f['u1']
+        self.assertEqual(scope_of(u1), 'OWN')                              # 정하지 않으면 내 것만
+        DataScope.objects.create(user=u1, scope='DEPT')
+        self.assertEqual(scope_of(User.objects.get(pk=u1.pk)), 'DEPT')
+        self.assertEqual(scope_of(self.admin), 'ALL')                      # 최고 관리자는 늘 전체
 
     def test_data_scope_own_dept_all(self):
         other = Department.objects.create(code='D20', name='구매팀')
