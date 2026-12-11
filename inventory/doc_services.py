@@ -47,7 +47,6 @@ def confirm_return(doc_id, user):
         raise BusinessError('이미 확정한 반품입니다.')
     from finance.services import ensure_period_open
     ensure_period_open(d.return_date)
-    ensure_not_counting(d.warehouse_id)
     lines = list(d.lines.all())
     # 원문서 줄 잠그고 반품 가능 수량 확인
     if d.kind == 'SALES':
@@ -65,6 +64,7 @@ def confirm_return(doc_id, user):
         o.returned_qty += l.qty
         o.save(update_fields=['returned_qty'])
     balances = lock_balances([(l.item_id, d.warehouse_id) for l in lines])
+    ensure_not_counting(d.warehouse_id)  # 잔액 행을 잡은 뒤에
     total = 0
     for l in lines:
         b, o = balances[(l.item_id, d.warehouse_id)], src[getattr(l, key)]
@@ -94,15 +94,16 @@ def adjust(warehouse, day, reason_code, lines, user, memo=''):
     늘릴 때 단가를 안 주면 현재 평균 단가, 재고가 0이면 단가를 꼭 줘야 한다."""
     from finance.services import ensure_period_open
     ensure_period_open(day)
-    ensure_not_counting(warehouse.pk)
-    return _adjust(warehouse, day, reason_code, lines, user, memo)
+    return _adjust(warehouse, day, reason_code, lines, user, memo, check_count=True)
 
 
-def _adjust(warehouse, day, reason_code, lines, user, memo):
+def _adjust(warehouse, day, reason_code, lines, user, memo, check_count=False):
     a = StockAdjustment.objects.create(doc_no=next_doc_no('AJ', day), warehouse=warehouse,
                                        adjust_date=day, reason_code=reason_code, memo=memo,
                                        status='CONFIRMED', created_by=user, updated_by=user)
     balances = lock_balances([(it.pk, warehouse.pk) for it, _, _ in lines])
+    if check_count:
+        ensure_not_counting(warehouse.pk)
     for item, qty, unit_cost in lines:
         b = balances[(item.pk, warehouse.pk)]
         line = AdjustmentLine.objects.create(adjustment=a, item=item, qty=qty)
@@ -123,10 +124,14 @@ def _adjust(warehouse, day, reason_code, lines, user, memo):
 @transaction.atomic
 def open_count(warehouse, day, user):
     """실사 시작: 지금 장부 수량을 적어 두고, 이 창고 입출고를 막는다."""
+    # 이 창고의 잔액 행을 모두 잠근다. 진행 중인 입출고가 끝나기를 기다렸다가 장부 수량을 적고,
+    # 실사가 확정되기 전에는 입출고가 잔액 행을 잡은 뒤 실사 중임을 보고 멈춘다.
+    pairs = list(StockBalance.objects.filter(warehouse=warehouse).values_list('item_id', 'warehouse_id'))
+    balances = lock_balances(pairs)
     c = StockCount.objects.create(doc_no=next_doc_no('SC', day), warehouse=warehouse,
                                   count_date=day, created_by=user, updated_by=user)
-    for b in StockBalance.objects.filter(warehouse=warehouse).order_by('item_id'):
-        StockCountLine.objects.create(count=c, item_id=b.item_id, book_qty=b.qty)
+    for (item_id, _), b in sorted(balances.items()):
+        StockCountLine.objects.create(count=c, item_id=item_id, book_qty=b.qty)
     return c
 
 

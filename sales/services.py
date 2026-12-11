@@ -86,8 +86,9 @@ def confirm_shipment(shipment_id, user, request_key=None):
                                 f'(주문 {ol.qty}, 이미 출고 {ol.shipped_qty}, 이번 {l.qty})')
         ol.shipped_qty += l.qty
         ol.save(update_fields=['shipped_qty'])
-    ensure_not_counting(s.warehouse_id)
     balances = lock_balances([(l.item_id, s.warehouse_id) for l in lines])
+    # 잔액 행을 잡은 뒤에 실사 여부를 본다. 실사 시작도 잔액 행을 잠그므로 둘 중 하나가 먼저 끝난다.
+    ensure_not_counting(s.warehouse_id)
     cost_total, sales_total = 0, 0
     for l in lines:
         unit_cost, amount = stock_out(balances[(l.item_id, s.warehouse_id)], l.qty,
