@@ -1,0 +1,15 @@
+# 19장: systemd 서비스. /etc/systemd/system/erp.service 로 복사
+[Unit]
+Description=Yeje ERP (gunicorn)
+After=network.target postgresql.service
+
+[Service]
+User=erp
+Group=erp
+WorkingDirectory=/srv/erp/app
+EnvironmentFile=/srv/erp/erp.env
+ExecStart=/srv/erp/venv/bin/gunicorn config.wsgi -c deploy/gunicorn.conf.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

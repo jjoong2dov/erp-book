@@ -142,6 +142,9 @@ SESSION_COOKIE_AGE = 60 * 60 * 9  # 9시간
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+# nginx 가 HTTPS 를 받고 X-Forwarded-Proto 로 알려 준다(deploy/nginx-erp.conf)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = os.environ.get('ERP_SSL_REDIRECT', '0' if DEBUG else '1') == '1'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
