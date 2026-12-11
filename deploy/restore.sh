@@ -6,4 +6,5 @@ DUMP=$1; NEWDB=$2
 H=${ERP_DB_HOST:-localhost}; P=${ERP_DB_PORT:-5432}; U=${ERP_DB_USER:-erp}
 createdb -h "$H" -p "$P" -U "$U" "$NEWDB"
 pg_restore -h "$H" -p "$P" -U "$U" -d "$NEWDB" --no-owner "$DUMP"
-echo "복구 완료: $NEWDB  → 이어서 ERP_DB_NAME=$NEWDB python manage.py check_stock 로 숫자 대사"
+echo "복구 완료: $NEWDB  → 이어서 ERP_DB_NAME=$NEWDB python manage.py check_stock && ... check_audit 로 점검"
+echo "첨부파일은 media-*.tar.gz 를 ERP_MEDIA_ROOT 의 부모 폴더에서 tar -xzf 로 푼다"
