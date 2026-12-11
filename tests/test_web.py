@@ -135,7 +135,10 @@ class EveryPageOpensTest(TestCase):
                 '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
                 '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
                 f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/approval/', '/vouchers/',
-                '/balances/', '/payments/new/', f'/payments/{pay.pk}/', '/login/']
+                '/balances/', '/payments/new/', f'/payments/{pay.pk}/', '/login/',
+                '/stock/movement/', '/returns/', '/adjust/new/', '/counts/', '/close/', '/audit/',
+                '/stock/?xlsx=1', '/vouchers/?xlsx=1', '/stock/movement/?xlsx=1',
+                f'/receipt/{po.receipts.get().pk}/return/']
         for u in urls:
             with self.subTest(url=u):
                 self.assertEqual(self.client.get(u).status_code, 200, u)
