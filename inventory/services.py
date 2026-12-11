@@ -1,0 +1,65 @@
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.utils import timezone
+
+from common.services import BusinessError
+
+from .models import StockBalance, StockLedger
+
+FOUR = Decimal('0.0001')
+
+
+def lock_balances(pairs):
+    """(item_id, warehouse_id) 목록의 잔액 행을 잠근다.
+    없는 행은 먼저 만들고, 교착을 피하려고 늘 같은 순서(item, warehouse)로 잠근다."""
+    pairs = sorted(set(pairs))
+    for item_id, wh_id in pairs:
+        StockBalance.objects.get_or_create(item_id=item_id, warehouse_id=wh_id)
+    locked = {}
+    for item_id, wh_id in pairs:
+        b = StockBalance.objects.select_for_update().get(item_id=item_id, warehouse_id=wh_id)
+        locked[(item_id, wh_id)] = b
+    return locked
+
+
+def _write(balance, qty, amount, unit_cost, source_type, source_line_id, user, moved_at):
+    StockLedger.objects.create(
+        item_id=balance.item_id, warehouse_id=balance.warehouse_id,
+        moved_at=moved_at or timezone.now(), qty=qty, unit_cost=unit_cost, amount=amount,
+        balance_qty=balance.qty, balance_amount=balance.amount,
+        source_type=source_type, source_line_id=source_line_id, created_by=user)
+
+
+def stock_in(balance, qty, unit_cost, source_type, source_line_id, user, moved_at=None):
+    """들어옴: 금액을 더하고 이동평균 단가를 다시 계산. balance 는 잠긴 행이어야 한다."""
+    if qty <= 0:
+        raise BusinessError('입고 수량은 0보다 커야 합니다.')
+    unit_cost = Decimal(unit_cost)
+    amount = int((unit_cost * qty).quantize(Decimal('1'), ROUND_HALF_UP))
+    balance.qty += qty
+    balance.amount += amount
+    balance.avg_cost = (Decimal(balance.amount) / balance.qty).quantize(FOUR, ROUND_HALF_UP)
+    balance.save(update_fields=['qty', 'amount', 'avg_cost'])
+    _write(balance, qty, amount, unit_cost, source_type, source_line_id, user, moved_at)
+    return amount
+
+
+def stock_out(balance, qty, source_type, source_line_id, user, moved_at=None):
+    """나감: 현재 이동평균 단가로 원가를 계산. 재고보다 많이 나갈 수 없다.
+    마지막 남은 수량이 모두 나가면 남은 금액을 통째로 빼서 원 단위 찌꺼기를 남기지 않는다."""
+    if qty <= 0:
+        raise BusinessError('출고 수량은 0보다 커야 합니다.')
+    if qty > balance.qty:
+        raise BusinessError(f'재고가 부족합니다. (현재 {balance.qty}, 요청 {qty})')
+    unit_cost = balance.avg_cost
+    if qty == balance.qty:
+        amount = balance.amount
+    else:
+        amount = int((unit_cost * qty).quantize(Decimal('1'), ROUND_HALF_UP))
+    balance.qty -= qty
+    balance.amount -= amount
+    if balance.qty == 0:
+        balance.avg_cost = Decimal(0)
+    balance.save(update_fields=['qty', 'amount', 'avg_cost'])
+    _write(balance, -qty, -amount, unit_cost, source_type, source_line_id, user, moved_at)
+    return unit_cost, amount

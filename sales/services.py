@@ -1,0 +1,98 @@
+from django.db import transaction
+from django.db.models import F
+
+from common.services import BusinessError, audit, next_doc_no, use_request_key
+from inventory.models import StockLedger
+from inventory.services import lock_balances, stock_out
+
+from .models import SalesOrder, SalesOrderLine, Shipment, ShipmentLine
+
+
+@transaction.atomic
+def create_order(partner, order_date, lines, user, memo=''):
+    """lines: [(item, qty, price), ...]"""
+    if not lines:
+        raise BusinessError('품목이 하나 이상 있어야 합니다.')
+    if not partner.is_active or partner.type not in ('SELL', 'BOTH'):
+        raise BusinessError('매출처로 쓸 수 없는 거래처입니다.')
+    so = SalesOrder.objects.create(
+        doc_no=next_doc_no('SO', order_date), partner=partner, partner_name=partner.name,
+        order_date=order_date, memo=memo, created_by=user, updated_by=user)
+    total = 0
+    for no, (item, qty, price) in enumerate(lines, 1):
+        if not item.is_active:
+            raise BusinessError(f'사용 중지된 품목입니다: {item.code}')
+        SalesOrderLine.objects.create(order=so, line_no=no, item=item, item_name=item.name,
+                                      unit_code=item.unit_code, qty=qty, price=price,
+                                      amount=qty * price)
+        total += qty * price
+    so.total = total
+    so.save(update_fields=['total'])
+    audit(user, 'CREATE', so, after={'doc_no': so.doc_no, 'total': total})
+    return so
+
+
+@transaction.atomic
+def confirm_order(so_id, user):
+    so = SalesOrder.objects.select_for_update().get(pk=so_id)
+    if so.status != 'DRAFT':
+        raise BusinessError('작성 상태의 수주만 확정할 수 있습니다.')
+    so.status, so.updated_by = 'CONFIRMED', user
+    so.save(update_fields=['status', 'updated_by', 'updated_at'])
+    audit(user, 'CONFIRM', so, before={'status': 'DRAFT'}, after={'status': 'CONFIRMED'})
+    return so
+
+
+@transaction.atomic
+def create_shipment(so_id, warehouse, shipped_date, lines, user):
+    """lines: [(order_line, qty), ...] 작성 상태. 원가는 확정 순간의 이동평균으로 정한다."""
+    so = SalesOrder.objects.select_for_update().get(pk=so_id)
+    if so.status != 'CONFIRMED':
+        raise BusinessError('확정된 수주만 출고할 수 있습니다.')
+    s = Shipment.objects.create(doc_no=next_doc_no('SH', shipped_date), order=so,
+                                warehouse=warehouse, shipped_date=shipped_date,
+                                created_by=user, updated_by=user)
+    for ol, qty in lines:
+        if ol.order_id != so.pk:
+            raise BusinessError('다른 수주의 품목입니다.')
+        ShipmentLine.objects.create(shipment=s, order_line=ol, item_id=ol.item_id, qty=qty,
+                                    unit_cost=0, amount=0)
+    return s
+
+
+@transaction.atomic
+def confirm_shipment(shipment_id, user, request_key=None):
+    """출고 확정: 수주 출고 수량·재고(잠금)·원장·원가·감사 기록을 한 번에.
+    두 사람이 마지막 재고를 동시에 출고하면 잔액 행 잠금 때문에 한 명은 기다렸다가
+    줄어든 재고를 보고 실패한다."""
+    use_request_key(request_key)
+    s = Shipment.objects.select_for_update().get(pk=shipment_id)
+    if s.status != 'DRAFT':
+        raise BusinessError('이미 확정했거나 취소한 출고입니다.')
+    lines = list(s.lines.all())
+    ol_ids = sorted(l.order_line_id for l in lines)
+    ols = {o.pk: o for o in SalesOrderLine.objects.select_for_update().filter(pk__in=ol_ids).order_by('pk')}
+    for l in lines:
+        ol = ols[l.order_line_id]
+        if ol.shipped_qty + l.qty > ol.qty:
+            raise BusinessError(f'{ol.item_name}: 주문보다 많이 출고할 수 없습니다. '
+                                f'(주문 {ol.qty}, 이미 출고 {ol.shipped_qty}, 이번 {l.qty})')
+        ol.shipped_qty += l.qty
+        ol.save(update_fields=['shipped_qty'])
+    balances = lock_balances([(l.item_id, s.warehouse_id) for l in lines])
+    cost_total = 0
+    for l in lines:
+        unit_cost, amount = stock_out(balances[(l.item_id, s.warehouse_id)], l.qty,
+                                      StockLedger.SHIP, l.pk, user)
+        l.unit_cost, l.amount = unit_cost, amount
+        l.save(update_fields=['unit_cost', 'amount'])
+        cost_total += amount
+    s.status, s.total, s.updated_by = 'CONFIRMED', cost_total, user
+    s.save(update_fields=['status', 'total', 'updated_by', 'updated_at'])
+    audit(user, 'CONFIRM', s, after={'doc_no': s.doc_no, 'cost_total': cost_total})
+    so = s.order
+    if not so.lines.filter(shipped_qty__lt=F('qty')).exists():
+        so.status = 'CLOSED'
+        so.save(update_fields=['status'])
+        audit(user, 'CLOSE', so)
+    return s
