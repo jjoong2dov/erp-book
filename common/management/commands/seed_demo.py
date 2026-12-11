@@ -20,7 +20,8 @@ ROLES = {
     '재무': ['masters.view_partner', 'finance.view_tradevoucher', 'finance.add_payment',
              'finance.add_paymentallocation'],
     '기준정보': ['masters.view_partner', 'masters.change_partner', 'masters.add_partner',
-                 'masters.view_item', 'masters.change_item', 'masters.add_item'],
+                 'masters.view_item', 'masters.change_item', 'masters.add_item',
+                 'masters.view_partnerprice', 'masters.add_partnerprice'],
 }
 # (아이디, 성, 이름, 부서, 역할들, 데이터 범위)
 USERS = [

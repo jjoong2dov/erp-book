@@ -10,13 +10,14 @@ class LineForm(forms.Form):
     item = forms.ModelChoiceField(Item.objects.filter(is_active=True).order_by('code'),
                                   required=False, label='품목')
     qty = forms.IntegerField(min_value=1, required=False, label='수량')
-    price = forms.IntegerField(min_value=0, required=False, label='단가')
+    price = forms.IntegerField(min_value=0, required=False, label='단가(비우면 거래처별 단가)')
 
     def clean(self):
         c = super().clean()
-        filled = [c.get('item'), c.get('qty'), c.get('price')]
-        if any(x not in (None, '') for x in filled) and not all(x not in (None, '') for x in filled):
-            raise forms.ValidationError('품목·수량·단가를 모두 넣으세요.')
+        if c.get('item') and not c.get('qty'):
+            raise forms.ValidationError('수량을 넣으세요.')
+        if not c.get('item') and (c.get('qty') or c.get('price') is not None):
+            raise forms.ValidationError('품목을 고르세요.')
         return c
 
 

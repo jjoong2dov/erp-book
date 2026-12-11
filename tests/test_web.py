@@ -106,3 +106,13 @@ class WebFlowTest(TestCase):
         u.is_active = False
         u.save()
         self.assertFalse(self.client.login(username='kim', password=PW))
+
+    def test_price_overlap_message_on_screen(self):
+        from masters.models import Item, Partner
+        pen, v1 = Item.objects.get(code='P001'), Partner.objects.get(code='V001')
+        self.login('choi')
+        d = {'partner': v1.pk, 'item': pen.pk, 'kind': 'BUY', 'price': 500, 'start': '2027-01-01', 'end': '2027-07-01'}
+        self.assertRedirects(self.client.post('/prices/new/', d), '/prices/')
+        r = self.client.post('/prices/new/', {**d, 'start': '2027-06-01', 'end': ''})
+        self.assertContains(r, '적용 기간이 겹치는 단가')
+        self.assertRedirects(self.client.post('/prices/new/', {**d, 'start': '2027-07-01', 'end': ''}), '/prices/')

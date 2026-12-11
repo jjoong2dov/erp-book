@@ -23,6 +23,9 @@ urlpatterns = [
     path('items/new/', mv.item_edit, name='item_new'),
     path('items/<int:pk>/', mv.item_edit, name='item_edit'),
 
+    path('prices/', mv.price_list, name='price_list'),
+    path('prices/new/', mv.price_new, name='price_new'),
+
     path('po/', pv.po_list, name='po_list'),
     path('po/new/', pv.po_new, name='po_new'),
     path('po/<int:pk>/', pv.po_detail, name='po_detail'),

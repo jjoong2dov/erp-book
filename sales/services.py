@@ -4,6 +4,7 @@ from django.db.models import F
 from common.services import BusinessError, audit, next_doc_no, use_request_key
 from finance.services import ensure_period_open, make_voucher
 from inventory.models import StockLedger
+from masters.services import price_on
 from inventory.services import ensure_not_counting, lock_balances, stock_out
 
 from .models import SalesOrder, SalesOrderLine, Shipment, ShipmentLine
@@ -23,6 +24,10 @@ def create_order(partner, order_date, lines, user, memo=''):
     for no, (item, qty, price) in enumerate(lines, 1):
         if not item.is_active:
             raise BusinessError(f'사용 중지된 품목입니다: {item.code}')
+        if price is None:  # 단가를 비우면 거래처별 단가(9장)를 쓴다
+            price = price_on(partner, item, 'SELL', order_date)
+            if price is None:
+                raise BusinessError(f'{item.name}: 단가를 넣거나 거래처별 단가를 먼저 등록하세요.')
         SalesOrderLine.objects.create(order=so, line_no=no, item=item, item_name=item.name,
                                       unit_code=item.unit_code, qty=qty, price=price,
                                       amount=qty * price)

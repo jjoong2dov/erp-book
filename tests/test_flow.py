@@ -119,3 +119,24 @@ class SnapshotTest(FlowMixin, TestCase):
         po.refresh_from_db()
         self.assertEqual(po.partner_name, '가나문구')
         self.assertEqual(po.lines.get().item_name, '볼펜 검정')
+
+
+class PartnerPriceTest(FlowMixin, TestCase):
+    def test_price_from_period_and_overlap_blocked(self):
+        import datetime as dt
+        from django.db import IntegrityError, transaction
+        from django.db.backends.postgresql.psycopg_any import DateRange
+        from masters.models import PartnerPrice
+        f = self.f
+        PartnerPrice.objects.create(partner=f['buyer'], item=f['pen'], kind='BUY', price=480,
+                                    period=DateRange(dt.date(2027, 1, 1), dt.date(2027, 4, 1), '[)'))
+        PartnerPrice.objects.create(partner=f['buyer'], item=f['pen'], kind='BUY', price=520,
+                                    period=DateRange(dt.date(2027, 4, 1), None, '[)'))
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PartnerPrice.objects.create(partner=f['buyer'], item=f['pen'], kind='BUY', price=1,
+                                        period=DateRange(dt.date(2027, 3, 1), None, '[)'))
+        po1 = ps.create_order(f['buyer'], dt.date(2027, 3, 31), [(f['pen'], 1, None)], f['u1'])
+        po2 = ps.create_order(f['buyer'], dt.date(2027, 4, 1), [(f['pen'], 1, None)], f['u1'])
+        self.assertEqual((po1.total, po2.total), (480, 520))
+        with self.assertRaisesMessage(BusinessError, '단가를 넣거나'):
+            ps.create_order(f['buyer'], D, [(f['note'], 1, None)], f['u1'])

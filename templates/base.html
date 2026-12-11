@@ -14,7 +14,8 @@
   <ul class="navbar-nav me-auto">
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">기준 정보</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'partner_list' %}">거래처</a></li>
-    <li><a class="dropdown-item" href="{% url 'item_list' %}">품목</a></li></ul></li>
+    <li><a class="dropdown-item" href="{% url 'item_list' %}">품목</a></li>
+    <li><a class="dropdown-item" href="{% url 'price_list' %}">거래처별 단가</a></li></ul></li>
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">구매</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'po_list' %}">발주</a></li>
     <li><a class="dropdown-item" href="{% url 'po_new' %}">발주 작성</a></li></ul></li>
