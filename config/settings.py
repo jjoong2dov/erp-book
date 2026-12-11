@@ -26,6 +26,11 @@ SECRET_KEY = os.environ.get('ERP_SECRET_KEY', 'dev-only-change-me')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('ERP_DEBUG', '1') == '1'
 
+# 운영(DEBUG 끔)에서 비밀 키를 넣지 않았으면 아예 뜨지 않게 한다
+if not DEBUG and SECRET_KEY == 'dev-only-change-me':
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('운영에서는 ERP_SECRET_KEY 를 꼭 넣으세요 (/srv/erp/erp.env).')
+
 ALLOWED_HOSTS = os.environ.get('ERP_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 
