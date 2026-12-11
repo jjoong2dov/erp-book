@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<h4>재고 수불부</h4>
+<form class="row g-2 mb-2"><div class="col-md-2"><input type="date" class="form-control form-control-sm" name="start" value="{{ start|date:'Y-m-d' }}"></div>
+<div class="col-md-2"><input type="date" class="form-control form-control-sm" name="end" value="{{ end|date:'Y-m-d' }}"></div>
+<div class="col-md-4"><button class="btn btn-sm btn-outline-secondary">조회</button> <button class="btn btn-sm btn-outline-success" name="xlsx" value="1">엑셀로 내려받기</button></div></form>
+<table class="table table-sm"><thead><tr><th>품목</th><th>창고</th><th class="num">기초</th><th class="num">들어옴</th><th class="num">나감</th><th class="num">기말</th><th class="num">기말 금액</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.item__code }} {{ r.item__name }}</td><td>{{ r.warehouse__name }}</td><td class="num">{{ r.open_qty|won }}</td><td class="num">{{ r.in_qty|won }}</td><td class="num">{{ r.out_qty|won }}</td><td class="num">{{ r.end_qty|won }}</td><td class="num">{{ r.end_amt|won }}</td></tr>
+{% empty %}<tr><td colspan="7">없습니다.</td></tr>{% endfor %}</tbody></table>
+<p class="text-muted small">나감은 음수로 보입니다. 기초 + 들어옴 + 나감 = 기말.</p>
+{% endblock %}

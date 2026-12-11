@@ -45,6 +45,7 @@ urlpatterns = [
     path('stock/', iv.stock_list, name='stock_list'),
     path('stock/<int:item_id>/ledger/', iv.ledger, name='ledger'),
 
+    path('stock/movement/', iv.movement, name='movement'),
     path('returns/', dv.return_list, name='return_list'),
     path('shipment/<int:pk>/return/', dv.return_from_shipment, name='return_from_shipment'),
     path('receipt/<int:pk>/return/', dv.return_from_receipt, name='return_from_receipt'),

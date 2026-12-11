@@ -240,3 +240,18 @@ class CloseAndVoucherTest(TestCase):
         self.client.login(username='admin', password=PW)
         for u in ['/admin/', '/admin/accounts/user/', '/admin/inventory/stockopening/', '/admin/finance/partneropeningbalance/', '/close/']:
             self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class MovementReportTest(TestCase):
+    def test_movement_adds_up(self):
+        call_command('seed_demo', verbosity=0)
+        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        from inventory.views import movement_rows
+        today = dt.date.today()
+        rows = {r['item__code']: r for r in movement_rows(today, today)}
+        pen = rows['P001']
+        self.assertEqual(pen['open_qty'] + pen['in_qty'] + pen['out_qty'], pen['end_qty'])
+        self.assertEqual(pen['end_qty'], StockBalance.objects.get(item__code='P001').qty)
+        self.client.login(username='han', password=PW)
+        self.assertContains(self.client.get('/stock/movement/'), '재고 수불부')
+        self.assertEqual(self.client.get('/stock/movement/?xlsx=1').status_code, 200)
