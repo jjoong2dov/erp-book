@@ -3,10 +3,11 @@
 # 환경변수: ERP_DB_NAME ERP_DB_USER ERP_DB_HOST ERP_DB_PORT, BACKUP_DIR(기본 /srv/erp/backup), MEDIA_DIR, KEEP_DAYS
 set -euo pipefail
 BACKUP_DIR=${BACKUP_DIR:-/srv/erp/backup}
-MEDIA_DIR=${MEDIA_DIR:-/srv/erp/app/media}
+MEDIA_DIR=${MEDIA_DIR:-/srv/erp/media}
 KEEP_DAYS=${KEEP_DAYS:-30}
 STAMP=$(date +%Y%m%d-%H%M%S)
-mkdir -p "$BACKUP_DIR"
+umask 077                      # 백업 파일은 실행 사용자만 읽는다
+mkdir -p "$BACKUP_DIR" && chmod 700 "$BACKUP_DIR"
 pg_dump -h "${ERP_DB_HOST:-localhost}" -p "${ERP_DB_PORT:-5432}" -U "${ERP_DB_USER:-erp}" \
         -Fc -f "$BACKUP_DIR/db-$STAMP.dump" "${ERP_DB_NAME:-yeje}"
 if [ -d "$MEDIA_DIR" ]; then

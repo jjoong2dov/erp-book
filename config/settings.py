@@ -133,7 +133,8 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-MEDIA_ROOT = BASE_DIR / 'media'  # 첨부파일. 웹에서 바로 열지 않고 권한 검사 뒤 내려준다
+# 첨부파일. 웹에서 바로 열지 않고 권한 검사 뒤 내려준다. 운영에서는 앱 코드 밖(/srv/erp/media)
+MEDIA_ROOT = Path(os.environ.get('ERP_MEDIA_ROOT', BASE_DIR / 'media'))
 
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
