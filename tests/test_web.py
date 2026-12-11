@@ -272,3 +272,16 @@ class MenuByPermissionTest(TestCase):
         self.assertIn('월 마감', home)
         self.assertNotIn('>구매<', home)
         self.assertNotIn('재고 실사', home)
+
+
+class ScopeOnChildDocsTest(TestCase):
+    def test_receipt_of_hidden_order_is_404(self):
+        call_command('seed_demo', verbosity=0)
+        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        from purchase.models import Receipt
+        rc = Receipt.objects.get()
+        jung = User.objects.create_user('jung', password=PW)          # 범위 OWN, 창고 권한
+        jung.groups.set(User.objects.get(username='han').groups.all())
+        self.client.login(username='jung', password=PW)
+        self.assertEqual(self.client.get(f'/receipt/{rc.pk}/return/').status_code, 404)
+        self.assertEqual(self.client.post(f'/receipt/{rc.pk}/confirm/').status_code, 404)

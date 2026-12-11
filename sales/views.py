@@ -67,7 +67,7 @@ def shipment_new(request, pk):
 
 @guarded('sales.change_shipment')
 def shipment_confirm(request, pk):
-    s = get_object_or_404(Shipment, pk=pk)
+    s = get_object_or_404(Shipment, pk=pk, order__in=scoped(SalesOrder.objects.all(), request.user))
     if request.method == 'POST':
         ss.confirm_shipment(s.pk, request.user, request.POST.get('rkey'))
         messages.success(request, f'{s.doc_no} 출고를 확정했습니다.')

@@ -5,10 +5,10 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
 from common.models import CommonCode
-from common.web import guarded
+from common.web import guarded, scoped
 from masters.models import Item, Warehouse
-from purchase.models import Receipt
-from sales.models import Shipment
+from purchase.models import PurchaseOrder, Receipt
+from sales.models import SalesOrder, Shipment
 
 from . import doc_services as ds
 from .models import ReturnDoc, StockAdjustment, StockCount
@@ -23,7 +23,8 @@ def return_list(request):
 @guarded('inventory.add_returndoc')
 def return_from_shipment(request, pk):
     """출고 화면에서 '반품' → 원출고 줄마다 반품 수량 입력."""
-    s = get_object_or_404(Shipment, pk=pk, status='CONFIRMED')
+    s = get_object_or_404(Shipment, pk=pk, status='CONFIRMED',
+                          order__in=scoped(SalesOrder.objects.all(), request.user))
     return _return_form(request, s.lines.select_related('order_line'), s.order.partner, s.warehouse,
                         lambda lines, day, reason: ds.create_sales_return(
                             s.order.partner, s.warehouse, day, lines, reason, request.user),
@@ -32,7 +33,8 @@ def return_from_shipment(request, pk):
 
 @guarded('inventory.add_returndoc')
 def return_from_receipt(request, pk):
-    r = get_object_or_404(Receipt, pk=pk, status='CONFIRMED')
+    r = get_object_or_404(Receipt, pk=pk, status='CONFIRMED',
+                          order__in=scoped(PurchaseOrder.objects.all(), request.user))
     return _return_form(request, r.lines.select_related('order_line'), r.order.partner, r.warehouse,
                         lambda lines, day, reason: ds.create_purchase_return(
                             r.order.partner, r.warehouse, day, lines, reason, request.user),

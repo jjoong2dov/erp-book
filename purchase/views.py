@@ -76,7 +76,8 @@ def receipt_new(request, pk):
 
 @guarded('purchase.change_receipt')
 def receipt_confirm(request, pk):
-    r = get_object_or_404(Receipt, pk=pk)
+    # 입고도 발주의 데이터 범위를 따른다(볼 수 없는 발주의 입고는 404)
+    r = get_object_or_404(Receipt, pk=pk, order__in=scoped(PurchaseOrder.objects.all(), request.user))
     if request.method == 'POST':
         ps.confirm_receipt(r.pk, request.user, request.POST.get('rkey'))
         messages.success(request, f'{r.doc_no} 입고를 확정했습니다.')
