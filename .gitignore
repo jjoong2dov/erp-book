@@ -1,7 +1,6 @@
-.venv/
-__pycache__/
-*.pyc
 .env
 media/
+*.pyc
+__pycache__/
 staticfiles/
-staticfiles/
+.venv/

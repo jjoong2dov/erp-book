@@ -169,3 +169,53 @@ class Ch13ScreensTest(TestCase):
         self.assertEqual(StockBalance.objects.get(item=pen).qty, 85)
         for u in ['/returns/', '/adjust/new/', '/counts/', f'/counts/{c.pk}/']:
             self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class AttachExcelAuditTest(TestCase):
+    def setUp(self):
+        import tempfile
+        from django.test import override_settings
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ov = override_settings(MEDIA_ROOT=self.tmp.name)
+        self.ov.enable()
+        call_command('seed_demo', verbosity=0)
+        self.u = {u.username: u for u in User.objects.all()}
+
+    def tearDown(self):
+        self.ov.disable()
+        self.tmp.cleanup()
+
+    def test_attachment_permissions(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from approval import services as ap
+        from masters.models import Item, Partner
+        from purchase import services as ps
+        po = ps.create_order(Partner.objects.get(code='V001'), dt.date(2027, 3, 2),
+                             [(Item.objects.get(code='P001'), 1, 500)], self.u['kim'])
+        doc = ap.submit(po.pk, [self.u['lee']], self.u['kim'])
+        self.client.login(username='kim', password=PW)
+        r = self.client.post(f'/approval/{doc.pk}/attach/', {'file': SimpleUploadedFile('견적서.pdf', b'%PDF-1.4 test')}, follow=True)
+        self.assertContains(r, '첨부했습니다')
+        r = self.client.post(f'/approval/{doc.pk}/attach/', {'file': SimpleUploadedFile('run.exe', b'MZ')}, follow=True)
+        self.assertContains(r, '올릴 수 없는 파일 형식')
+        a = doc.attachments.get()
+        self.client.login(username='lee', password=PW)            # 결재자: 받을 수 있음
+        r = self.client.get(f'/attach/{a.pk}/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b''.join(r.streaming_content), b'%PDF-1.4 test')
+        self.client.login(username='park', password=PW)           # 상관없는 사람: 404
+        self.assertEqual(self.client.get(f'/attach/{a.pk}/').status_code, 404)
+
+    def test_excel_and_audit(self):
+        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})
+        self.client.login(username='han', password=PW)
+        r = self.client.get('/stock/?xlsx=1')
+        self.assertEqual(r['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        import io
+        from openpyxl import load_workbook
+        ws = load_workbook(io.BytesIO(r.content)).active
+        self.assertEqual(ws['A1'].value, '품목 코드')
+        self.assertEqual(ws.max_row, 3)   # 머리줄 + 볼펜·노트
+        self.assertEqual(self.client.get('/audit/').status_code, 403)
+        self.client.login(username='admin', password=PW)
+        self.assertContains(self.client.get('/audit/?action=CONFIRM'), 'purchase_receipt')
