@@ -4,6 +4,7 @@ from django.db import close_old_connections, connection, transaction
 from django.test import TransactionTestCase
 
 from common.services import BusinessError
+from inventory.models import StockBalance
 
 from .factories import D, base
 

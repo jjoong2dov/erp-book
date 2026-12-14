@@ -3,6 +3,7 @@ from django.contrib.auth import views as auth
 from django.urls import path
 
 from common import views as cv
+from inventory import views as iv
 from masters import views as mv
 
 urlpatterns = [
@@ -21,4 +22,7 @@ urlpatterns = [
     path('prices/', mv.price_list, name='price_list'),
     path('prices/new/', mv.price_new, name='price_new'),
     path('prices/<int:pk>/end/', mv.price_end, name='price_end'),
+
+    path('stock/', iv.stock_list, name='stock_list'),
+    path('stock/<int:item_id>/ledger/', iv.ledger, name='ledger'),
 ]

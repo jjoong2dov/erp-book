@@ -322,3 +322,93 @@
 
 - `masters_warehouse_code_16f1c619_like` btree (code varchar_pattern_ops)
 
+## 재고
+
+### inventory_stockbalance
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 | 0 |
+| amount | bigint | 아니오 | 0 |
+| avg_cost | numeric(18,4) | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_stock_amount_nonneg` CHECK ((amount >= 0))
+- `ck_stock_nonneg` CHECK ((qty >= 0))
+- `inventory_stockbalan_warehouse_id_67bbc785_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockbalance_item_id_40ac5a92_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_stock_balance` UNIQUE (item_id, warehouse_id)
+
+인덱스:
+
+- `inventory_stockbalance_item_id_40ac5a92` btree (item_id)
+- `inventory_stockbalance_warehouse_id_67bbc785` btree (warehouse_id)
+
+### inventory_stockledger
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| moved_at | timestamp with time zone | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | numeric(18,4) | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| balance_qty | bigint | 아니오 |  |
+| balance_amount | bigint | 아니오 |  |
+| source_type | character varying(7) | 아니오 |  |
+| source_line_id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| created_by_id | bigint | 아니오 |  |
+| item_id | bigint | 아니오 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_ledger_qty_nonzero` CHECK ((NOT (qty = 0)))
+- `inventory_stockledge_created_by_id_8d0629c4_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockledge_warehouse_id_12a16970_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockledger_item_id_529f37d6_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_ledger_source` UNIQUE (source_type, source_line_id)
+
+인덱스:
+
+- `inventory_stockledger_created_by_id_8d0629c4` btree (created_by_id)
+- `inventory_stockledger_item_id_529f37d6` btree (item_id)
+- `inventory_stockledger_warehouse_id_12a16970` btree (warehouse_id)
+- `ix_ledger_item` btree (item_id, warehouse_id, id)
+
+### inventory_stockopening
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | numeric(18,4) | 아니오 |  |
+| posted | boolean | 아니오 | false |
+| created_by_id | bigint | 예 |  |
+| item_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_opening_qty` CHECK ((qty > 0))
+- `inventory_stockopeni_created_by_id_339d08a2_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockopeni_updated_by_id_476e677b_fk_accounts_` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockopeni_warehouse_id_68634a1e_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockopening_item_id_8f0119f5_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_stock_opening` UNIQUE (item_id, warehouse_id)
+
+인덱스:
+
+- `inventory_stockopening_created_by_id_339d08a2` btree (created_by_id)
+- `inventory_stockopening_item_id_8f0119f5` btree (item_id)
+- `inventory_stockopening_updated_by_id_476e677b` btree (updated_by_id)
+- `inventory_stockopening_warehouse_id_68634a1e` btree (warehouse_id)
+

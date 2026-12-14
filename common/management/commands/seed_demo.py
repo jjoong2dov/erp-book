@@ -9,9 +9,10 @@ from common.models import CommonCode, CommonCodeGroup
 from masters.models import Item, ItemCategory, Partner, Warehouse
 
 ROLES = {
-    '구매': ['masters.view_partner', 'masters.view_item'],
-    '창고': [],
-    '영업': ['masters.view_partner', 'masters.view_item'],
+    '구매': ['masters.view_partner', 'masters.view_item',
+             'inventory.view_stockbalance', 'inventory.view_stockledger'],
+    '창고': ['inventory.view_stockbalance', 'inventory.view_stockledger'],
+    '영업': ['masters.view_partner', 'masters.view_item', 'inventory.view_stockbalance'],
     '재무': ['masters.view_partner'],
     '기준정보': ['masters.view_partner', 'masters.change_partner', 'masters.add_partner',
                  'masters.view_item', 'masters.change_item', 'masters.add_item',

@@ -18,6 +18,10 @@
     {% if perms.masters.view_item %}<li><a class="dropdown-item" href="{% url 'item_list' %}">품목</a></li>{% endif %}
     {% if perms.masters.view_partnerprice %}<li><a class="dropdown-item" href="{% url 'price_list' %}">거래처별 단가</a></li>{% endif %}</ul></li>
    {% endif %}
+   {% if perms.inventory.view_stockbalance %}
+   <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">재고</a>
+    <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'stock_list' %}">재고 현황</a></li></ul></li>
+   {% endif %}
   </ul>
   <span class="navbar-text me-3">{{ user.last_name }}{{ user.first_name|default:user.username }}</span>
   <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-light">로그아웃</button></form>

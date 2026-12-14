@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<div class="d-flex mb-2"><h4 class="me-auto">재고 현황</h4></div>
+<table class="table table-sm table-hover"><thead><tr><th>품목</th><th>창고</th><th class="num">수량</th><th class="num">평균 단가</th><th class="num">재고 금액</th><th></th></tr></thead><tbody>
+{% for b in rows %}<tr><td>{{ b.item }}</td><td>{{ b.warehouse }}</td><td class="num">{{ b.qty|won }}</td><td class="num">{{ b.avg_cost|floatformat:2 }}</td><td class="num">{{ b.amount|won }}</td>
+<td><a href="{% url 'ledger' b.item_id %}">원장</a></td></tr>{% empty %}<tr><td colspan="6">재고가 없습니다.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

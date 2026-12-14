@@ -5,6 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from accounts.models import User
+from inventory.models import StockBalance
 
 PW = 'demo-pass-2027'
 TODAY = dt.date.today().isoformat()
@@ -30,15 +31,15 @@ class WebFlowTest(TestCase):
         self.login('park')
         self.assertEqual(self.client.get('/prices/').status_code, 403)   # 영업은 단가 목록 못 봄
         self.client.logout()
-        self.assertRedirects(self.client.get('/partners/'), '/login/?next=/partners/')
+        self.assertRedirects(self.client.get('/stock/'), '/login/?next=/stock/')
 
     def test_retired_user_open_session_is_cut(self):
         self.login('kim')
-        self.assertEqual(self.client.get('/partners/').status_code, 200)
+        self.assertEqual(self.client.get('/stock/').status_code, 200)
         u = self.u['kim']
         u.is_active = False                     # 퇴사 처리
         u.save()
-        self.assertRedirects(self.client.get('/partners/'), '/login/?next=/partners/')  # 이미 열린 로그인도 끊김
+        self.assertRedirects(self.client.get('/stock/'), '/login/?next=/stock/')  # 이미 열린 로그인도 끊김
 
     def test_retired_user_cannot_login(self):
         u = self.u['kim']
@@ -66,7 +67,8 @@ class EveryPageOpensTest(TestCase):
         self.client.login(username='admin', password=PW)
         urls = ['/', '/partners/', '/partners/new/', f'/partners/{Partner.objects.first().pk}/',
                 '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
-                '/login/',
+                '/stock/',
+                f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/login/',
                 ]
         for u in urls:
             with self.subTest(url=u):
@@ -76,13 +78,16 @@ class EveryPageOpensTest(TestCase):
 class MenuByPermissionTest(TestCase):
     def test_menu_follows_permissions(self):
         call_command('seed_demo', verbosity=0)
-        self.client.login(username='kim', password=PW)          # 구매: 거래처·품목만 본다
+        self.client.login(username='han', password=PW)          # 창고
         home = self.client.get('/').content.decode()
-        self.assertIn('품목', home)
-        self.assertNotIn('거래처별 단가', home)
-        self.client.login(username='choi', password=PW)         # 기준정보 역할
+        self.assertIn('재고 현황', home)       # 재고 실사 메뉴는 13장
+        self.assertNotIn('발주 작성', home)
+        self.client.login(username='choi', password=PW)         # 재무
         home = self.client.get('/').content.decode()
-        self.assertIn('거래처별 단가', home)
+        self.assertIn('거래처별 단가', home)     # 재무 메뉴(월 마감)는 15장
+        self.assertNotIn('>구매<', home)
+        self.assertNotIn('재고 현황', home)
+        self.assertNotIn('출고 기다리는 수주', home)
 
 
 class PriceEndTest(TestCase):
