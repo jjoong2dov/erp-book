@@ -6,6 +6,7 @@ from common import views as cv
 from inventory import views as iv
 from masters import views as mv
 from purchase import views as pv
+from sales import views as sv
 
 urlpatterns = [
     path('', cv.home, name='home'),
@@ -31,6 +32,12 @@ urlpatterns = [
     path('po/<int:pk>/receipt/', pv.receipt_new, name='receipt_new'),
     path('receipt/<int:pk>/confirm/', pv.receipt_confirm, name='receipt_confirm'),
 
+    path('so/', sv.so_list, name='so_list'),
+    path('so/new/', sv.so_new, name='so_new'),
+    path('so/<int:pk>/', sv.so_detail, name='so_detail'),
+    path('so/<int:pk>/confirm/', sv.so_confirm, name='so_confirm'),
+    path('so/<int:pk>/shipment/', sv.shipment_new, name='shipment_new'),
+    path('shipment/<int:pk>/confirm/', sv.shipment_confirm, name='shipment_confirm'),
 
     path('stock/', iv.stock_list, name='stock_list'),
     path('stock/<int:item_id>/ledger/', iv.ledger, name='ledger'),

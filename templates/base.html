@@ -23,6 +23,11 @@
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'po_list' %}">발주</a></li>
     {% if perms.purchase.add_purchaseorder %}<li><a class="dropdown-item" href="{% url 'po_new' %}">발주 작성</a></li>{% endif %}</ul></li>
    {% endif %}
+   {% if perms.sales.view_salesorder %}
+   <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">판매</a>
+    <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'so_list' %}">수주</a></li>
+    {% if perms.sales.add_salesorder %}<li><a class="dropdown-item" href="{% url 'so_new' %}">수주 작성</a></li>{% endif %}</ul></li>
+   {% endif %}
    {% if perms.inventory.view_stockbalance %}
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">재고</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'stock_list' %}">재고 현황</a></li></ul></li>

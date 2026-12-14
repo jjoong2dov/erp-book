@@ -7,6 +7,7 @@ from django.test import TestCase
 from accounts.models import User
 from inventory.models import StockBalance
 from purchase.models import PurchaseOrder
+from sales.models import SalesOrder
 
 from .factories import sample_trades
 
@@ -32,7 +33,7 @@ class WebFlowTest(TestCase):
 
     def test_full_flow_through_screens(self):
         from masters.models import Item, Partner, Warehouse
-        pen, v1 = Item.objects.get(code='P001'), Partner.objects.get(code='V001')
+        pen, v1, c1 = Item.objects.get(code='P001'), Partner.objects.get(code='V001'), Partner.objects.get(code='C001')
         wh = Warehouse.objects.get(code='W1')
 
         self.login('kim')
@@ -49,15 +50,37 @@ class WebFlowTest(TestCase):
         self.client.post(f'/po/{po.pk}/receipt/', {'day': TODAY, 'warehouse': wh.pk, f'qty_{po.lines.get().pk}': 100})
         rc = po.receipts.get()
         self.client.post(f'/receipt/{rc.pk}/confirm/', {'rkey': 'a1'})
-        r = self.client.post(f'/receipt/{rc.pk}/confirm/', {'rkey': 'a1'}, follow=True)  # 두 번 누름
-        self.assertContains(r, '이미 처리한 요청')
         self.assertEqual(StockBalance.objects.get(item=pen).qty, 100)
+
+        self.login('park')
+        self.client.post('/so/new/', {'partner': c1.pk, 'order_date': TODAY, **lines((pen.pk, 40, 500))})
+        so = SalesOrder.objects.get()
+        self.client.post(f'/so/{so.pk}/confirm/')
+
+        self.login('han')
+        self.client.post(f'/so/{so.pk}/shipment/', {'day': TODAY, 'warehouse': wh.pk, f'qty_{so.lines.get().pk}': 40})
+        sh = so.shipments.get()
+        self.client.post(f'/shipment/{sh.pk}/confirm/', {'rkey': 'b1'})
+        r = self.client.post(f'/shipment/{sh.pk}/confirm/', {'rkey': 'b1'}, follow=True)  # 두 번 누름
+        self.assertContains(r, '이미 처리한 요청')
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 60)
 
     def test_permissions_and_scope(self):
         self.login('park')
         self.assertEqual(self.client.get('/po/').status_code, 403)       # 영업은 발주 못 봄
         self.client.logout()
         self.assertRedirects(self.client.get('/po/'), '/login/?next=/po/')
+
+    def test_other_users_order_hidden(self):
+        from masters.models import Item, Partner
+        pen, c1 = Item.objects.get(code='P001'), Partner.objects.get(code='C001')
+        self.login('park')
+        self.client.post('/so/new/', {'partner': c1.pk, 'order_date': TODAY, **lines((pen.pk, 1, 500))})
+        so = SalesOrder.objects.get()
+        park2 = User.objects.create_user('jung', password=PW, department=self.u['park'].department)
+        park2.groups.set(self.u['park'].groups.all())
+        self.login('jung')                                               # 데이터 범위 OWN(기본)
+        self.assertEqual(self.client.get(f'/so/{so.pk}/').status_code, 404)
 
     def test_retired_user_open_session_is_cut(self):
         self.login('kim')
@@ -96,7 +119,7 @@ class EveryPageOpensTest(TestCase):
         po = PurchaseOrder.objects.get()
         urls = ['/', '/partners/', '/partners/new/', f'/partners/{Partner.objects.first().pk}/',
                 '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
-                '/po/', '/po/new/', f'/po/{po.pk}/', '/stock/',
+                '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
                 f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/login/',
                 ]
         for u in urls:
