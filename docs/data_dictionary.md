@@ -1,0 +1,1080 @@
+# 데이터 사전 (실제 DB에서 자동 생성)
+
+## 사용자·권한
+
+### accounts_datascope
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| scope | character varying(4) | 아니오 | 'OWN'::character varying |
+| user_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_data_scope` CHECK (((scope)::text = ANY ((ARRAY['OWN'::character varying, 'DEPT'::character varying, 'ALL'::character varying])::text[])))
+- `accounts_datascope_user_id_e61d347c_fk_accounts_user_id` FOREIGN KEY (user_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_datascope_user_id_key` UNIQUE (user_id)
+
+### accounts_department
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+| is_active | boolean | 아니오 | true |
+| parent_id | bigint | 예 |  |
+
+제약:
+
+- `accounts_department_parent_id_1cf3cf29_fk_accounts_` FOREIGN KEY (parent_id) REFERENCES accounts_department(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_department_code_key` UNIQUE (code)
+
+인덱스:
+
+- `accounts_department_code_ca047dbc_like` btree (code varchar_pattern_ops)
+- `accounts_department_parent_id_1cf3cf29` btree (parent_id)
+
+### accounts_user
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| password | character varying(128) | 아니오 |  |
+| last_login | timestamp with time zone | 예 |  |
+| is_superuser | boolean | 아니오 |  |
+| username | character varying(150) | 아니오 |  |
+| first_name | character varying(150) | 아니오 |  |
+| last_name | character varying(150) | 아니오 |  |
+| email | character varying(254) | 아니오 |  |
+| is_staff | boolean | 아니오 |  |
+| is_active | boolean | 아니오 |  |
+| date_joined | timestamp with time zone | 아니오 |  |
+| employee_no | character varying(20) | 예 |  |
+| position_code | character varying(30) | 아니오 |  |
+| retired_at | date | 예 |  |
+| department_id | bigint | 예 |  |
+
+제약:
+
+- `accounts_user_department_id_8dc06840_fk_accounts_department_id` FOREIGN KEY (department_id) REFERENCES accounts_department(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_user_employee_no_key` UNIQUE (employee_no)
+- `accounts_user_username_key` UNIQUE (username)
+
+인덱스:
+
+- `accounts_user_department_id_8dc06840` btree (department_id)
+- `accounts_user_employee_no_d3e7a8d1_like` btree (employee_no varchar_pattern_ops)
+- `accounts_user_username_6088629e_like` btree (username varchar_pattern_ops)
+
+### accounts_user_groups
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| user_id | bigint | 아니오 |  |
+| group_id | integer | 아니오 |  |
+
+제약:
+
+- `accounts_user_groups_group_id_bd11a704_fk_auth_group_id` FOREIGN KEY (group_id) REFERENCES auth_group(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_user_groups_user_id_52b62117_fk_accounts_user_id` FOREIGN KEY (user_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_user_groups_user_id_group_id_59c0b32f_uniq` UNIQUE (user_id, group_id)
+
+인덱스:
+
+- `accounts_user_groups_group_id_bd11a704` btree (group_id)
+- `accounts_user_groups_user_id_52b62117` btree (user_id)
+
+### accounts_user_user_permissions
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| user_id | bigint | 아니오 |  |
+| permission_id | integer | 아니오 |  |
+
+제약:
+
+- `accounts_user_user_p_permission_id_113bb443_fk_auth_perm` FOREIGN KEY (permission_id) REFERENCES auth_permission(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_user_user_p_user_id_e4f0a161_fk_accounts_` FOREIGN KEY (user_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_user_user_permi_user_id_permission_id_2ab516c2_uniq` UNIQUE (user_id, permission_id)
+
+인덱스:
+
+- `accounts_user_user_permissions_permission_id_113bb443` btree (permission_id)
+- `accounts_user_user_permissions_user_id_e4f0a161` btree (user_id)
+
+## 공통
+
+### common_auditlog
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| action | character varying(30) | 아니오 |  |
+| table | character varying(60) | 아니오 |  |
+| row_id | bigint | 아니오 |  |
+| before | jsonb | 예 |  |
+| after | jsonb | 예 |  |
+| at | timestamp with time zone | 아니오 |  |
+| ip | inet | 예 |  |
+| actor_id | bigint | 예 |  |
+
+제약:
+
+- `common_auditlog_actor_id_b5d8ed35_fk_accounts_user_id` FOREIGN KEY (actor_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `common_auditlog_actor_id_b5d8ed35` btree (actor_id)
+- `ix_audit_at` btree (at)
+- `ix_audit_row` btree ("table", row_id)
+
+### common_commoncode
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(30) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+| sort | smallint | 아니오 | 0 |
+| is_active | boolean | 아니오 | true |
+| group_id | bigint | 아니오 |  |
+
+제약:
+
+- `common_commoncode_sort_check` CHECK ((sort >= 0))
+- `common_commoncode_group_id_f03ebcee_fk_common_co` FOREIGN KEY (group_id) REFERENCES common_commoncodegroup(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_common_code` UNIQUE (group_id, code)
+
+인덱스:
+
+- `common_commoncode_group_id_f03ebcee` btree (group_id)
+
+### common_commoncodegroup
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(30) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+
+제약:
+
+- `common_commoncodegroup_code_key` UNIQUE (code)
+
+인덱스:
+
+- `common_commoncodegroup_code_41772c20_like` btree (code varchar_pattern_ops)
+
+### common_docsequence
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| doc_type | character varying(10) | 아니오 |  |
+| year | smallint | 아니오 |  |
+| last_no | integer | 아니오 | 0 |
+
+제약:
+
+- `common_docsequence_last_no_check` CHECK ((last_no >= 0))
+- `common_docsequence_year_check` CHECK ((year >= 0))
+- `uq_doc_sequence` UNIQUE (doc_type, year)
+
+### common_requestkey
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| key | character varying(64) | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+
+제약:
+
+- `common_requestkey_key_key` UNIQUE (key)
+
+인덱스:
+
+- `common_requestkey_key_b9ac9cd0_like` btree (key varchar_pattern_ops)
+
+## 기준 정보
+
+### masters_item
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+| unit_code | character varying(10) | 아니오 |  |
+| is_active | boolean | 아니오 | true |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+| category_id | bigint | 아니오 |  |
+
+제약:
+
+- `masters_item_category_id_82f49192_fk_masters_itemcategory_id` FOREIGN KEY (category_id) REFERENCES masters_itemcategory(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_item_created_by_id_6a7014b3_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_item_updated_by_id_1a1aaf6b_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_item_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_item_category_id_82f49192` btree (category_id)
+- `masters_item_code_4359b80d_like` btree (code varchar_pattern_ops)
+- `masters_item_created_by_id_6a7014b3` btree (created_by_id)
+- `masters_item_updated_by_id_1a1aaf6b` btree (updated_by_id)
+
+### masters_itemcategory
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+
+제약:
+
+- `masters_itemcategory_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_itemcategory_code_590a6c75_like` btree (code varchar_pattern_ops)
+
+### masters_partner
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+| type | character varying(4) | 아니오 |  |
+| biz_no | character varying(12) | 아니오 |  |
+| is_active | boolean | 아니오 | true |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_partner_type` CHECK (((type)::text = ANY ((ARRAY['BUY'::character varying, 'SELL'::character varying, 'BOTH'::character varying])::text[])))
+- `masters_partner_created_by_id_fdd5b01c_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partner_updated_by_id_e1494f5b_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partner_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_partner_code_d34d78fa_like` btree (code varchar_pattern_ops)
+- `masters_partner_created_by_id_fdd5b01c` btree (created_by_id)
+- `masters_partner_updated_by_id_e1494f5b` btree (updated_by_id)
+
+### masters_partnerprice
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| kind | character varying(4) | 아니오 |  |
+| price | bigint | 아니오 |  |
+| period | daterange | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| item_id | bigint | 아니오 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_price_nonneg` CHECK ((price >= 0))
+- `masters_partnerprice_created_by_id_9055ab9e_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partnerprice_item_id_64e553b0_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partnerprice_partner_id_0d6ad81c_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partnerprice_updated_by_id_b53f930e_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `ex_partner_price_period` EXCLUDE USING gist (partner_id WITH =, item_id WITH =, kind WITH =, period WITH &&)
+
+인덱스:
+
+- `masters_partnerprice_created_by_id_9055ab9e` btree (created_by_id)
+- `masters_partnerprice_item_id_64e553b0` btree (item_id)
+- `masters_partnerprice_partner_id_0d6ad81c` btree (partner_id)
+- `masters_partnerprice_updated_by_id_b53f930e` btree (updated_by_id)
+
+### masters_warehouse
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+
+제약:
+
+- `masters_warehouse_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_warehouse_code_16f1c619_like` btree (code varchar_pattern_ops)
+
+## 재고
+
+### inventory_adjustmentline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | numeric(18,4) | 아니오 | 0 |
+| amount | bigint | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| adjustment_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_adj_line_qty` CHECK ((NOT (qty = 0)))
+- `inventory_adjustment_adjustment_id_0c3a0f44_fk_inventory` FOREIGN KEY (adjustment_id) REFERENCES inventory_stockadjustment(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_adjustmentline_item_id_8ed36e0d_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `inventory_adjustmentline_adjustment_id_0c3a0f44` btree (adjustment_id)
+- `inventory_adjustmentline_item_id_8ed36e0d` btree (item_id)
+
+### inventory_returndoc
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| kind | character varying(8) | 아니오 |  |
+| return_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| reason | character varying(200) | 아니오 |  |
+| total | bigint | 아니오 | 0 |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_return_kind` CHECK (((kind)::text = ANY ((ARRAY['SALES'::character varying, 'PURCHASE'::character varying])::text[])))
+- `inventory_returndoc_created_by_id_c31fa801_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_partner_id_4a62d0c1_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_updated_by_id_33575162_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_warehouse_id_87db03f7_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `inventory_returndoc_created_by_id_c31fa801` btree (created_by_id)
+- `inventory_returndoc_doc_no_e9b955be_like` btree (doc_no varchar_pattern_ops)
+- `inventory_returndoc_partner_id_4a62d0c1` btree (partner_id)
+- `inventory_returndoc_updated_by_id_33575162` btree (updated_by_id)
+- `inventory_returndoc_warehouse_id_87db03f7` btree (warehouse_id)
+
+### inventory_returnline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| price | bigint | 아니오 | 0 |
+| unit_cost | numeric(18,4) | 아니오 | 0 |
+| cost_amount | bigint | 아니오 | 0 |
+| doc_id | bigint | 아니오 |  |
+| item_id | bigint | 아니오 |  |
+| receipt_line_id | bigint | 예 |  |
+| shipment_line_id | bigint | 예 |  |
+
+제약:
+
+- `ck_return_line_qty` CHECK ((qty > 0))
+- `ck_return_line_source` CHECK ((((shipment_line_id IS NOT NULL) AND (receipt_line_id IS NULL)) OR ((shipment_line_id IS NULL) AND (receipt_line_id IS NOT NULL))))
+- `inventory_returnline_doc_id_edd068f7_fk_inventory_returndoc_id` FOREIGN KEY (doc_id) REFERENCES inventory_returndoc(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returnline_item_id_f6c913b0_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returnline_receipt_line_id_662976e5_fk_purchase_` FOREIGN KEY (receipt_line_id) REFERENCES purchase_receiptline(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returnline_shipment_line_id_151ec1df_fk_sales_shi` FOREIGN KEY (shipment_line_id) REFERENCES sales_shipmentline(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `inventory_returnline_doc_id_edd068f7` btree (doc_id)
+- `inventory_returnline_item_id_f6c913b0` btree (item_id)
+- `inventory_returnline_receipt_line_id_662976e5` btree (receipt_line_id)
+- `inventory_returnline_shipment_line_id_151ec1df` btree (shipment_line_id)
+
+### inventory_stockadjustment
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| adjust_date | date | 아니오 |  |
+| reason_code | character varying(20) | 아니오 |  |
+| memo | character varying(200) | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `inventory_stockadjus_created_by_id_d3ef1412_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockadjus_updated_by_id_2ac866ac_fk_accounts_` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockadjus_warehouse_id_11cb04bf_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockadjustment_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `inventory_stockadjustment_created_by_id_d3ef1412` btree (created_by_id)
+- `inventory_stockadjustment_doc_no_85d9eecc_like` btree (doc_no varchar_pattern_ops)
+- `inventory_stockadjustment_updated_by_id_2ac866ac` btree (updated_by_id)
+- `inventory_stockadjustment_warehouse_id_11cb04bf` btree (warehouse_id)
+
+### inventory_stockbalance
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 | 0 |
+| amount | bigint | 아니오 | 0 |
+| avg_cost | numeric(18,4) | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_stock_amount_nonneg` CHECK ((amount >= 0))
+- `ck_stock_nonneg` CHECK ((qty >= 0))
+- `inventory_stockbalan_warehouse_id_67bbc785_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockbalance_item_id_40ac5a92_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_stock_balance` UNIQUE (item_id, warehouse_id)
+
+인덱스:
+
+- `inventory_stockbalance_item_id_40ac5a92` btree (item_id)
+- `inventory_stockbalance_warehouse_id_67bbc785` btree (warehouse_id)
+
+### inventory_stockcount
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| count_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'OPEN'::character varying |
+| adjustment_id | bigint | 예 |  |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `inventory_stockcount_adjustment_id_8995e4ef_fk_inventory` FOREIGN KEY (adjustment_id) REFERENCES inventory_stockadjustment(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_created_by_id_8cd48ecb_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_updated_by_id_fda6265a_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_warehouse_id_b3b8e640_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_adjustment_id_key` UNIQUE (adjustment_id)
+- `inventory_stockcount_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `inventory_stockcount_created_by_id_8cd48ecb` btree (created_by_id)
+- `inventory_stockcount_doc_no_39d31f8f_like` btree (doc_no varchar_pattern_ops)
+- `inventory_stockcount_updated_by_id_fda6265a` btree (updated_by_id)
+- `inventory_stockcount_warehouse_id_b3b8e640` btree (warehouse_id)
+- `uq_one_open_count_per_wh` btree (warehouse_id) WHERE ((status)::text = 'OPEN'::text)
+
+### inventory_stockcountline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| book_qty | bigint | 아니오 |  |
+| counted_qty | bigint | 예 |  |
+| count_id | bigint | 아니오 |  |
+| item_id | bigint | 아니오 |  |
+
+제약:
+
+- `inventory_stockcount_count_id_9ae37af5_fk_inventory` FOREIGN KEY (count_id) REFERENCES inventory_stockcount(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcountline_item_id_db2e492d_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_count_item` UNIQUE (count_id, item_id)
+
+인덱스:
+
+- `inventory_stockcountline_count_id_9ae37af5` btree (count_id)
+- `inventory_stockcountline_item_id_db2e492d` btree (item_id)
+
+### inventory_stockledger
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| moved_at | timestamp with time zone | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | numeric(18,4) | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| balance_qty | bigint | 아니오 |  |
+| balance_amount | bigint | 아니오 |  |
+| source_type | character varying(7) | 아니오 |  |
+| source_line_id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| created_by_id | bigint | 아니오 |  |
+| item_id | bigint | 아니오 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_ledger_qty_nonzero` CHECK ((NOT (qty = 0)))
+- `inventory_stockledge_created_by_id_8d0629c4_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockledge_warehouse_id_12a16970_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockledger_item_id_529f37d6_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_ledger_source` UNIQUE (source_type, source_line_id)
+
+인덱스:
+
+- `inventory_stockledger_created_by_id_8d0629c4` btree (created_by_id)
+- `inventory_stockledger_item_id_529f37d6` btree (item_id)
+- `inventory_stockledger_warehouse_id_12a16970` btree (warehouse_id)
+- `ix_ledger_item` btree (item_id, warehouse_id, id)
+- `ix_ledger_moved_at` btree (moved_at)
+
+### inventory_stockopening
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | numeric(18,4) | 아니오 |  |
+| posted | boolean | 아니오 | false |
+| created_by_id | bigint | 예 |  |
+| item_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_opening_qty` CHECK ((qty > 0))
+- `inventory_stockopeni_created_by_id_339d08a2_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockopeni_updated_by_id_476e677b_fk_accounts_` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockopeni_warehouse_id_68634a1e_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockopening_item_id_8f0119f5_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_stock_opening` UNIQUE (item_id, warehouse_id)
+
+인덱스:
+
+- `inventory_stockopening_created_by_id_339d08a2` btree (created_by_id)
+- `inventory_stockopening_item_id_8f0119f5` btree (item_id)
+- `inventory_stockopening_updated_by_id_476e677b` btree (updated_by_id)
+- `inventory_stockopening_warehouse_id_68634a1e` btree (warehouse_id)
+
+## 구매
+
+### purchase_purchaseorder
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| partner_name | character varying(100) | 아니오 |  |
+| order_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| total | bigint | 아니오 | 0 |
+| memo | character varying(200) | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_po_status` CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'SUBMITTED'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'CLOSED'::character varying, 'CANCELED'::character varying])::text[])))
+- `ck_po_total` CHECK ((total >= 0))
+- `purchase_purchaseord_created_by_id_ffca6d75_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_purchaseord_partner_id_483b0587_fk_masters_p` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_purchaseord_updated_by_id_04896fe8_fk_accounts_` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_purchaseorder_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `ix_po_status_date` btree (status, order_date)
+- `purchase_purchaseorder_created_by_id_ffca6d75` btree (created_by_id)
+- `purchase_purchaseorder_doc_no_c53191bd_like` btree (doc_no varchar_pattern_ops)
+- `purchase_purchaseorder_partner_id_483b0587` btree (partner_id)
+- `purchase_purchaseorder_updated_by_id_04896fe8` btree (updated_by_id)
+
+### purchase_purchaseorderline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| line_no | smallint | 아니오 |  |
+| item_name | character varying(100) | 아니오 |  |
+| unit_code | character varying(10) | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| price | bigint | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| received_qty | bigint | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| order_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_po_line_amount` CHECK ((amount = (qty * price)))
+- `ck_po_line_price` CHECK ((price >= 0))
+- `ck_po_line_qty` CHECK ((qty > 0))
+- `ck_po_line_received` CHECK (((received_qty >= 0) AND (received_qty <= qty)))
+- `purchase_purchaseorderline_line_no_check` CHECK ((line_no >= 0))
+- `purchase_purchaseord_order_id_ed8129c4_fk_purchase_` FOREIGN KEY (order_id) REFERENCES purchase_purchaseorder(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_purchaseorderline_item_id_688062d2_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_po_line` UNIQUE (order_id, line_no)
+
+인덱스:
+
+- `purchase_purchaseorderline_item_id_688062d2` btree (item_id)
+- `purchase_purchaseorderline_order_id_ed8129c4` btree (order_id)
+
+### purchase_receipt
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| received_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| total | bigint | 아니오 | 0 |
+| created_by_id | bigint | 예 |  |
+| order_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_receipt_status` CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'CONFIRMED'::character varying, 'CANCELED'::character varying])::text[])))
+- `purchase_receipt_created_by_id_7bc35fc4_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_receipt_order_id_8dca5cb6_fk_purchase_purchaseorder_id` FOREIGN KEY (order_id) REFERENCES purchase_purchaseorder(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_receipt_updated_by_id_b23cf90d_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_receipt_warehouse_id_b2e2eb9b_fk_masters_warehouse_id` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_receipt_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `purchase_receipt_created_by_id_7bc35fc4` btree (created_by_id)
+- `purchase_receipt_doc_no_8e7bb014_like` btree (doc_no varchar_pattern_ops)
+- `purchase_receipt_order_id_8dca5cb6` btree (order_id)
+- `purchase_receipt_updated_by_id_b23cf90d` btree (updated_by_id)
+- `purchase_receipt_warehouse_id_b2e2eb9b` btree (warehouse_id)
+
+### purchase_receiptline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | bigint | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| returned_qty | bigint | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| order_line_id | bigint | 아니오 |  |
+| receipt_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_receipt_line_qty` CHECK ((qty > 0))
+- `ck_receipt_line_returned` CHECK (((returned_qty >= 0) AND (returned_qty <= qty)))
+- `purchase_receiptline_item_id_22cce48c_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_receiptline_order_line_id_0931c67f_fk_purchase_` FOREIGN KEY (order_line_id) REFERENCES purchase_purchaseorderline(id) DEFERRABLE INITIALLY DEFERRED
+- `purchase_receiptline_receipt_id_4adc6d63_fk_purchase_receipt_id` FOREIGN KEY (receipt_id) REFERENCES purchase_receipt(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `purchase_receiptline_item_id_22cce48c` btree (item_id)
+- `purchase_receiptline_order_line_id_0931c67f` btree (order_line_id)
+- `purchase_receiptline_receipt_id_4adc6d63` btree (receipt_id)
+
+## 판매
+
+### sales_salesorder
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| partner_name | character varying(100) | 아니오 |  |
+| order_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| total | bigint | 아니오 | 0 |
+| memo | character varying(200) | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_so_status` CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'CONFIRMED'::character varying, 'CLOSED'::character varying, 'CANCELED'::character varying])::text[])))
+- `ck_so_total` CHECK ((total >= 0))
+- `sales_salesorder_created_by_id_0700fb7b_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_salesorder_partner_id_30547abb_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_salesorder_updated_by_id_563d1b41_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_salesorder_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `ix_so_status_date` btree (status, order_date)
+- `sales_salesorder_created_by_id_0700fb7b` btree (created_by_id)
+- `sales_salesorder_doc_no_de00e2cf_like` btree (doc_no varchar_pattern_ops)
+- `sales_salesorder_partner_id_30547abb` btree (partner_id)
+- `sales_salesorder_updated_by_id_563d1b41` btree (updated_by_id)
+
+### sales_salesorderline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| line_no | smallint | 아니오 |  |
+| item_name | character varying(100) | 아니오 |  |
+| unit_code | character varying(10) | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| price | bigint | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| shipped_qty | bigint | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| order_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_so_line_amount` CHECK ((amount = (qty * price)))
+- `ck_so_line_price` CHECK ((price >= 0))
+- `ck_so_line_qty` CHECK ((qty > 0))
+- `ck_so_line_shipped` CHECK (((shipped_qty >= 0) AND (shipped_qty <= qty)))
+- `sales_salesorderline_line_no_check` CHECK ((line_no >= 0))
+- `sales_salesorderline_item_id_9fc6ab03_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_salesorderline_order_id_4af104f3_fk_sales_salesorder_id` FOREIGN KEY (order_id) REFERENCES sales_salesorder(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_so_line` UNIQUE (order_id, line_no)
+
+인덱스:
+
+- `sales_salesorderline_item_id_9fc6ab03` btree (item_id)
+- `sales_salesorderline_order_id_4af104f3` btree (order_id)
+
+### sales_shipment
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| shipped_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| total | bigint | 아니오 | 0 |
+| created_by_id | bigint | 예 |  |
+| order_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_shipment_status` CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'CONFIRMED'::character varying, 'CANCELED'::character varying])::text[])))
+- `sales_shipment_created_by_id_c193e149_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_shipment_order_id_28b5d052_fk_sales_salesorder_id` FOREIGN KEY (order_id) REFERENCES sales_salesorder(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_shipment_updated_by_id_8dafd360_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_shipment_warehouse_id_af0215ea_fk_masters_warehouse_id` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_shipment_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `sales_shipment_created_by_id_c193e149` btree (created_by_id)
+- `sales_shipment_doc_no_472b411f_like` btree (doc_no varchar_pattern_ops)
+- `sales_shipment_order_id_28b5d052` btree (order_id)
+- `sales_shipment_updated_by_id_8dafd360` btree (updated_by_id)
+- `sales_shipment_warehouse_id_af0215ea` btree (warehouse_id)
+
+### sales_shipmentline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | numeric(18,4) | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| returned_qty | bigint | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| order_line_id | bigint | 아니오 |  |
+| shipment_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_shipment_line_qty` CHECK ((qty > 0))
+- `ck_shipment_line_returned` CHECK (((returned_qty >= 0) AND (returned_qty <= qty)))
+- `sales_shipmentline_item_id_5b07fdd7_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_shipmentline_order_line_id_84e8ec71_fk_sales_sal` FOREIGN KEY (order_line_id) REFERENCES sales_salesorderline(id) DEFERRABLE INITIALLY DEFERRED
+- `sales_shipmentline_shipment_id_a93452f0_fk_sales_shipment_id` FOREIGN KEY (shipment_id) REFERENCES sales_shipment(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `sales_shipmentline_item_id_5b07fdd7` btree (item_id)
+- `sales_shipmentline_order_line_id_84e8ec71` btree (order_line_id)
+- `sales_shipmentline_shipment_id_a93452f0` btree (shipment_id)
+
+## 결재
+
+### approval_approvaldoc
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| title | character varying(200) | 아니오 |  |
+| status | character varying(12) | 아니오 | 'IN_PROGRESS'::character varying |
+| current_step | smallint | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| drafter_id | bigint | 아니오 |  |
+| order_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `approval_approvaldoc_current_step_check` CHECK ((current_step >= 0))
+- `ck_approval_status` CHECK (((status)::text = ANY ((ARRAY['IN_PROGRESS'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'RECALLED'::character varying])::text[])))
+- `approval_approvaldoc_created_by_id_f1b59d73_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvaldoc_drafter_id_d0edc2a7_fk_accounts_user_id` FOREIGN KEY (drafter_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvaldoc_order_id_71c3ee46_fk_purchase_` FOREIGN KEY (order_id) REFERENCES purchase_purchaseorder(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvaldoc_updated_by_id_8284f6e6_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `approval_approvaldoc_created_by_id_f1b59d73` btree (created_by_id)
+- `approval_approvaldoc_drafter_id_d0edc2a7` btree (drafter_id)
+- `approval_approvaldoc_order_id_71c3ee46` btree (order_id)
+- `approval_approvaldoc_updated_by_id_8284f6e6` btree (updated_by_id)
+- `uq_one_open_approval_per_po` btree (order_id) WHERE ((status)::text = 'IN_PROGRESS'::text)
+
+### approval_approvalhistory
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| action | character varying(10) | 아니오 |  |
+| comment | character varying(200) | 아니오 |  |
+| at | timestamp with time zone | 아니오 |  |
+| actor_id | bigint | 아니오 |  |
+| doc_id | bigint | 아니오 |  |
+
+제약:
+
+- `approval_approvalhis_doc_id_432d8bbf_fk_approval_` FOREIGN KEY (doc_id) REFERENCES approval_approvaldoc(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvalhistory_actor_id_654ad842_fk_accounts_user_id` FOREIGN KEY (actor_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `approval_approvalhistory_actor_id_654ad842` btree (actor_id)
+- `approval_approvalhistory_doc_id_432d8bbf` btree (doc_id)
+
+### approval_approvalline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| step | smallint | 아니오 |  |
+| status | character varying(8) | 아니오 | 'WAITING'::character varying |
+| acted_at | timestamp with time zone | 예 |  |
+| comment | character varying(200) | 아니오 |  |
+| approver_id | bigint | 아니오 |  |
+| doc_id | bigint | 아니오 |  |
+
+제약:
+
+- `approval_approvalline_step_check` CHECK ((step >= 0))
+- `approval_approvallin_doc_id_364ee502_fk_approval_` FOREIGN KEY (doc_id) REFERENCES approval_approvaldoc(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvalline_approver_id_05605155_fk_accounts_user_id` FOREIGN KEY (approver_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_approval_step` UNIQUE (doc_id, step)
+
+인덱스:
+
+- `approval_approvalline_approver_id_05605155` btree (approver_id)
+- `approval_approvalline_doc_id_364ee502` btree (doc_id)
+
+### approval_attachment
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| file | character varying(100) | 아니오 |  |
+| original_name | character varying(200) | 아니오 |  |
+| size | bigint | 아니오 |  |
+| uploaded_at | timestamp with time zone | 아니오 |  |
+| doc_id | bigint | 아니오 |  |
+| uploader_id | bigint | 아니오 |  |
+
+제약:
+
+- `approval_attachment_doc_id_3b2bcc9c_fk_approval_approvaldoc_id` FOREIGN KEY (doc_id) REFERENCES approval_approvaldoc(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_attachment_uploader_id_4bd4eb87_fk_accounts_user_id` FOREIGN KEY (uploader_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `approval_attachment_doc_id_3b2bcc9c` btree (doc_id)
+- `approval_attachment_uploader_id_4bd4eb87` btree (uploader_id)
+
+## 재무
+
+### finance_partneropeningbalance
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| kind | character varying(4) | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| as_of | date | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `finance_partneropeni_created_by_id_930077b2_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_partneropeni_partner_id_5ae8fc0e_fk_masters_p` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_partneropeni_updated_by_id_97756229_fk_accounts_` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_partner_opening` UNIQUE (partner_id, kind)
+
+인덱스:
+
+- `finance_partneropeningbalance_created_by_id_930077b2` btree (created_by_id)
+- `finance_partneropeningbalance_partner_id_5ae8fc0e` btree (partner_id)
+- `finance_partneropeningbalance_updated_by_id_97756229` btree (updated_by_id)
+
+### finance_payment
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| kind | character varying(3) | 아니오 |  |
+| paid_date | date | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| method_code | character varying(10) | 아니오 | 'BANK'::character varying |
+| allocated | bigint | 아니오 | 0 |
+| memo | character varying(200) | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_payment_allocated` CHECK (((allocated >= 0) AND (allocated <= amount)))
+- `ck_payment_amount` CHECK ((amount > 0))
+- `finance_payment_created_by_id_d7a8491e_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_payment_partner_id_0f3a305c_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_payment_updated_by_id_447739da_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_payment_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `finance_payment_created_by_id_d7a8491e` btree (created_by_id)
+- `finance_payment_doc_no_f8388107_like` btree (doc_no varchar_pattern_ops)
+- `finance_payment_partner_id_0f3a305c` btree (partner_id)
+- `finance_payment_updated_by_id_447739da` btree (updated_by_id)
+
+### finance_paymentallocation
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| payment_id | bigint | 아니오 |  |
+| voucher_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_alloc_amount` CHECK ((amount > 0))
+- `finance_paymentalloc_payment_id_239cff1e_fk_finance_p` FOREIGN KEY (payment_id) REFERENCES finance_payment(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_paymentalloc_voucher_id_2c86f967_fk_finance_t` FOREIGN KEY (voucher_id) REFERENCES finance_tradevoucher(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `finance_paymentallocation_payment_id_239cff1e` btree (payment_id)
+- `finance_paymentallocation_voucher_id_2c86f967` btree (voucher_id)
+
+### finance_periodclose
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| yyyymm | character varying(6) | 아니오 |  |
+| closed_at | timestamp with time zone | 아니오 |  |
+| closed_by_id | bigint | 아니오 |  |
+
+제약:
+
+- `finance_periodclose_closed_by_id_1cacf396_fk_accounts_user_id` FOREIGN KEY (closed_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_periodclose_yyyymm_key` UNIQUE (yyyymm)
+
+인덱스:
+
+- `finance_periodclose_closed_by_id_1cacf396` btree (closed_by_id)
+- `finance_periodclose_yyyymm_b6d2ff0d_like` btree (yyyymm varchar_pattern_ops)
+
+### finance_tradevoucher
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| kind | character varying(8) | 아니오 |  |
+| voucher_date | date | 아니오 |  |
+| source_type | character varying(10) | 아니오 |  |
+| source_id | bigint | 아니오 |  |
+| supply_amount | bigint | 아니오 |  |
+| vat | bigint | 아니오 |  |
+| total | bigint | 아니오 |  |
+| paid | bigint | 아니오 | 0 |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_voucher_paid` CHECK ((((total >= 0) AND (paid >= 0) AND (paid <= total)) OR ((total < 0) AND (paid <= 0) AND (paid >= total))))
+- `ck_voucher_total` CHECK ((total = (supply_amount + vat)))
+- `finance_tradevoucher_created_by_id_7cc14e1b_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_tradevoucher_partner_id_63cf59aa_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_tradevoucher_updated_by_id_f41e497e_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_tradevoucher_doc_no_key` UNIQUE (doc_no)
+- `uq_voucher_source` UNIQUE (source_type, source_id)
+
+인덱스:
+
+- `finance_tradevoucher_created_by_id_7cc14e1b` btree (created_by_id)
+- `finance_tradevoucher_doc_no_8c01caae_like` btree (doc_no varchar_pattern_ops)
+- `finance_tradevoucher_partner_id_63cf59aa` btree (partner_id)
+- `finance_tradevoucher_updated_by_id_f41e497e` btree (updated_by_id)
+- `ix_voucher_partner` btree (partner_id, kind, voucher_date)
+
