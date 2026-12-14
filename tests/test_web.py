@@ -138,7 +138,7 @@ class EveryPageOpensTest(TestCase):
                 '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
                 f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/approval/', '/vouchers/',
                 '/balances/', '/payments/new/', f'/payments/{pay.pk}/', '/login/',
-                '/stock/movement/', '/returns/', '/adjust/new/', '/counts/', '/close/',
+                '/stock/movement/', '/returns/', '/adjust/new/', '/counts/', '/close/', '/audit/',
                 '/stock/?xlsx=1', '/vouchers/?xlsx=1', '/stock/movement/?xlsx=1',
                 f'/receipt/{po.receipts.get().pk}/return/']
         for u in urls:
@@ -230,6 +230,9 @@ class AttachExcelAuditTest(TestCase):
         ws = load_workbook(io.BytesIO(self.client.get('/stock/?xlsx=1').content)).active
         cell = next(c for c in ws['B'] if c.value == '=1+1')
         self.assertEqual(cell.data_type, 's')                     # 수식이 아니라 글자로 저장된다
+        self.assertEqual(self.client.get('/audit/').status_code, 403)
+        self.client.login(username='admin', password=PW)
+        self.assertContains(self.client.get('/audit/?action=CONFIRM'), 'purchase_receipt')
 
 
 class CloseAndVoucherTest(TestCase):

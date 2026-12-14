@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<h4>감사 기록</h4>
+<form class="row g-2 mb-2"><div class="col-md-2"><input class="form-control form-control-sm" name="user" placeholder="사용자" value="{{ q.user }}"></div>
+<div class="col-md-3"><input class="form-control form-control-sm" name="table" placeholder="테이블(예: purchase_receipt)" value="{{ q.table }}"></div>
+<div class="col-md-2"><input class="form-control form-control-sm" name="action" placeholder="동작(CONFIRM…)" value="{{ q.action }}"></div>
+<div class="col-md-1"><button class="btn btn-sm btn-outline-secondary">찾기</button></div></form>
+<table class="table table-sm"><thead><tr><th>시각</th><th>사용자</th><th>동작</th><th>테이블</th><th>행</th><th>전</th><th>후</th></tr></thead><tbody>
+{% for a in page %}<tr><td>{{ a.at|date:'Y-m-d H:i:s' }}</td><td>{{ a.actor.username }}</td><td>{{ a.action }}</td><td>{{ a.table }}</td><td>{{ a.row_id }}</td><td><code>{{ a.before|default_if_none:'' }}</code></td><td><code>{{ a.after|default_if_none:'' }}</code></td></tr>
+{% empty %}<tr><td colspan="7">없습니다.</td></tr>{% endfor %}</tbody></table>
+<div>{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">이전</a>{% endif %} {{ page.number }}/{{ page.paginator.num_pages }} {% if page.has_next %}<a href="?page={{ page.next_page_number }}">다음</a>{% endif %}</div>
+{% endblock %}

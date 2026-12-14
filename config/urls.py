@@ -3,6 +3,7 @@ from django.contrib.auth import views as auth
 from django.urls import path
 
 from approval import views as av
+from common import audit_views as adv
 from common import views as cv
 from finance import views as fv
 from inventory import doc_views as dv
@@ -60,6 +61,7 @@ urlpatterns = [
     path('attach/<int:pk>/', av.attach_download, name='attach_download'),
     path('approval/<int:pk>/<str:action>/', av.act, name='approval_act'),
 
+    path('audit/', adv.audit_list, name='audit_list'),
     path('vouchers/', fv.voucher_list, name='voucher_list'),
     path('balances/', fv.balance_list, name='balance_list'),
     path('close/', fv.close_list, name='close_list'),
