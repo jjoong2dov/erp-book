@@ -200,3 +200,125 @@
 
 - `common_requestkey_key_b9ac9cd0_like` btree (key varchar_pattern_ops)
 
+## 기준 정보
+
+### masters_item
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+| unit_code | character varying(10) | 아니오 |  |
+| is_active | boolean | 아니오 | true |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+| category_id | bigint | 아니오 |  |
+
+제약:
+
+- `masters_item_category_id_82f49192_fk_masters_itemcategory_id` FOREIGN KEY (category_id) REFERENCES masters_itemcategory(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_item_created_by_id_6a7014b3_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_item_updated_by_id_1a1aaf6b_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_item_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_item_category_id_82f49192` btree (category_id)
+- `masters_item_code_4359b80d_like` btree (code varchar_pattern_ops)
+- `masters_item_created_by_id_6a7014b3` btree (created_by_id)
+- `masters_item_updated_by_id_1a1aaf6b` btree (updated_by_id)
+
+### masters_itemcategory
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+
+제약:
+
+- `masters_itemcategory_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_itemcategory_code_590a6c75_like` btree (code varchar_pattern_ops)
+
+### masters_partner
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+| type | character varying(4) | 아니오 |  |
+| biz_no | character varying(12) | 아니오 |  |
+| is_active | boolean | 아니오 | true |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_partner_type` CHECK (((type)::text = ANY ((ARRAY['BUY'::character varying, 'SELL'::character varying, 'BOTH'::character varying])::text[])))
+- `masters_partner_created_by_id_fdd5b01c_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partner_updated_by_id_e1494f5b_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partner_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_partner_code_d34d78fa_like` btree (code varchar_pattern_ops)
+- `masters_partner_created_by_id_fdd5b01c` btree (created_by_id)
+- `masters_partner_updated_by_id_e1494f5b` btree (updated_by_id)
+
+### masters_partnerprice
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| kind | character varying(4) | 아니오 |  |
+| price | bigint | 아니오 |  |
+| period | daterange | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| item_id | bigint | 아니오 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_price_nonneg` CHECK ((price >= 0))
+- `masters_partnerprice_created_by_id_9055ab9e_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partnerprice_item_id_64e553b0_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partnerprice_partner_id_0d6ad81c_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `masters_partnerprice_updated_by_id_b53f930e_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `ex_partner_price_period` EXCLUDE USING gist (partner_id WITH =, item_id WITH =, kind WITH =, period WITH &&)
+
+인덱스:
+
+- `masters_partnerprice_created_by_id_9055ab9e` btree (created_by_id)
+- `masters_partnerprice_item_id_64e553b0` btree (item_id)
+- `masters_partnerprice_partner_id_0d6ad81c` btree (partner_id)
+- `masters_partnerprice_updated_by_id_b53f930e` btree (updated_by_id)
+
+### masters_warehouse
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(20) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+
+제약:
+
+- `masters_warehouse_code_key` UNIQUE (code)
+
+인덱스:
+
+- `masters_warehouse_code_16f1c619_like` btree (code varchar_pattern_ops)
+

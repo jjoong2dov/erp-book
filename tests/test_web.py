@@ -28,16 +28,17 @@ class WebFlowTest(TestCase):
 
     def test_permissions_and_scope(self):
         self.login('park')
+        self.assertEqual(self.client.get('/prices/').status_code, 403)   # 영업은 단가 목록 못 봄
         self.client.logout()
-        self.assertRedirects(self.client.get('/'), '/login/?next=/')       # 업무 화면 권한 시험은 9장부터
+        self.assertRedirects(self.client.get('/partners/'), '/login/?next=/partners/')
 
     def test_retired_user_open_session_is_cut(self):
         self.login('kim')
-        self.assertEqual(self.client.get('/').status_code, 200)
+        self.assertEqual(self.client.get('/partners/').status_code, 200)
         u = self.u['kim']
         u.is_active = False                     # 퇴사 처리
         u.save()
-        self.assertRedirects(self.client.get('/'), '/login/?next=/')  # 이미 열린 로그인도 끊김
+        self.assertRedirects(self.client.get('/partners/'), '/login/?next=/partners/')  # 이미 열린 로그인도 끊김
 
     def test_retired_user_cannot_login(self):
         u = self.u['kim']
@@ -45,14 +46,59 @@ class WebFlowTest(TestCase):
         u.save()
         self.assertFalse(self.client.login(username='kim', password=PW))
 
+    def test_price_overlap_message_on_screen(self):
+        from masters.models import Item, Partner
+        pen, v1 = Item.objects.get(code='P001'), Partner.objects.get(code='V001')
+        self.login('choi')
+        d = {'partner': v1.pk, 'item': pen.pk, 'kind': 'BUY', 'price': 500, 'start': '2027-01-01', 'end': '2027-07-01'}
+        self.assertRedirects(self.client.post('/prices/new/', d), '/prices/')
+        r = self.client.post('/prices/new/', {**d, 'start': '2027-06-01', 'end': ''})
+        self.assertContains(r, '적용 기간이 겹치는 단가')
+        self.assertRedirects(self.client.post('/prices/new/', {**d, 'start': '2027-07-01', 'end': ''}), '/prices/')
+
 
 class EveryPageOpensTest(TestCase):
     """메뉴의 모든 화면이 관리자에게 열리는지(템플릿 오류를 잡는 그물)."""
 
     def test_pages(self):
         call_command('seed_demo', verbosity=0)
+        from masters.models import Item, Partner
         self.client.login(username='admin', password=PW)
-        urls = ['/', '/login/']
+        urls = ['/', '/partners/', '/partners/new/', f'/partners/{Partner.objects.first().pk}/',
+                '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
+                '/login/',
+                ]
         for u in urls:
             with self.subTest(url=u):
                 self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class MenuByPermissionTest(TestCase):
+    def test_menu_follows_permissions(self):
+        call_command('seed_demo', verbosity=0)
+        self.client.login(username='kim', password=PW)          # 구매: 거래처·품목만 본다
+        home = self.client.get('/').content.decode()
+        self.assertIn('품목', home)
+        self.assertNotIn('거래처별 단가', home)
+        self.client.login(username='choi', password=PW)         # 기준정보 역할
+        home = self.client.get('/').content.decode()
+        self.assertIn('거래처별 단가', home)
+
+
+class PriceEndTest(TestCase):
+    def test_end_then_new_price(self):
+        call_command('seed_demo', verbosity=0)
+        from masters.models import Item, Partner, PartnerPrice
+        from masters.services import price_on
+        v1, pen = Partner.objects.get(code='V001'), Item.objects.get(code='P001')
+        from django.db.backends.postgresql.psycopg_any import DateRange
+        old = PartnerPrice.objects.create(partner=v1, item=pen, kind='BUY', price=500,
+                                          period=DateRange(dt.date(2027, 1, 1), None, '[)'))   # 계속 적용 중
+        self.client.login(username='choi', password=PW)
+        new = {'partner': v1.pk, 'item': pen.pk, 'kind': 'BUY', 'price': 550, 'start': '2027-07-01'}
+        self.assertContains(self.client.post('/prices/new/', new), '겹치는 단가')
+        r = self.client.post(f'/prices/{old.pk}/end/', {'end': '2027-07-01'}, follow=True)
+        self.assertContains(r, '끝 날짜를 정했습니다')
+        self.client.post('/prices/new/', new)
+        self.assertEqual(price_on(v1, pen, 'BUY', dt.date(2027, 6, 30)), old.price)
+        self.assertEqual(price_on(v1, pen, 'BUY', dt.date(2027, 7, 1)), 550)
