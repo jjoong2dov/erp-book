@@ -836,3 +836,104 @@
 - `sales_shipmentline_order_line_id_84e8ec71` btree (order_line_id)
 - `sales_shipmentline_shipment_id_a93452f0` btree (shipment_id)
 
+## 결재
+
+### approval_approvaldoc
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| title | character varying(200) | 아니오 |  |
+| status | character varying(12) | 아니오 | 'IN_PROGRESS'::character varying |
+| current_step | smallint | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| drafter_id | bigint | 아니오 |  |
+| order_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `approval_approvaldoc_current_step_check` CHECK ((current_step >= 0))
+- `ck_approval_status` CHECK (((status)::text = ANY ((ARRAY['IN_PROGRESS'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'RECALLED'::character varying])::text[])))
+- `approval_approvaldoc_created_by_id_f1b59d73_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvaldoc_drafter_id_d0edc2a7_fk_accounts_user_id` FOREIGN KEY (drafter_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvaldoc_order_id_71c3ee46_fk_purchase_` FOREIGN KEY (order_id) REFERENCES purchase_purchaseorder(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvaldoc_updated_by_id_8284f6e6_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `approval_approvaldoc_created_by_id_f1b59d73` btree (created_by_id)
+- `approval_approvaldoc_drafter_id_d0edc2a7` btree (drafter_id)
+- `approval_approvaldoc_order_id_71c3ee46` btree (order_id)
+- `approval_approvaldoc_updated_by_id_8284f6e6` btree (updated_by_id)
+- `uq_one_open_approval_per_po` btree (order_id) WHERE ((status)::text = 'IN_PROGRESS'::text)
+
+### approval_approvalhistory
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| action | character varying(10) | 아니오 |  |
+| comment | character varying(200) | 아니오 |  |
+| at | timestamp with time zone | 아니오 |  |
+| actor_id | bigint | 아니오 |  |
+| doc_id | bigint | 아니오 |  |
+
+제약:
+
+- `approval_approvalhis_doc_id_432d8bbf_fk_approval_` FOREIGN KEY (doc_id) REFERENCES approval_approvaldoc(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvalhistory_actor_id_654ad842_fk_accounts_user_id` FOREIGN KEY (actor_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `approval_approvalhistory_actor_id_654ad842` btree (actor_id)
+- `approval_approvalhistory_doc_id_432d8bbf` btree (doc_id)
+
+### approval_approvalline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| step | smallint | 아니오 |  |
+| status | character varying(8) | 아니오 | 'WAITING'::character varying |
+| acted_at | timestamp with time zone | 예 |  |
+| comment | character varying(200) | 아니오 |  |
+| approver_id | bigint | 아니오 |  |
+| doc_id | bigint | 아니오 |  |
+
+제약:
+
+- `approval_approvalline_step_check` CHECK ((step >= 0))
+- `approval_approvallin_doc_id_364ee502_fk_approval_` FOREIGN KEY (doc_id) REFERENCES approval_approvaldoc(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_approvalline_approver_id_05605155_fk_accounts_user_id` FOREIGN KEY (approver_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_approval_step` UNIQUE (doc_id, step)
+
+인덱스:
+
+- `approval_approvalline_approver_id_05605155` btree (approver_id)
+- `approval_approvalline_doc_id_364ee502` btree (doc_id)
+
+### approval_attachment
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| file | character varying(100) | 아니오 |  |
+| original_name | character varying(200) | 아니오 |  |
+| size | bigint | 아니오 |  |
+| uploaded_at | timestamp with time zone | 아니오 |  |
+| doc_id | bigint | 아니오 |  |
+| uploader_id | bigint | 아니오 |  |
+
+제약:
+
+- `approval_attachment_doc_id_3b2bcc9c_fk_approval_approvaldoc_id` FOREIGN KEY (doc_id) REFERENCES approval_approvaldoc(id) DEFERRABLE INITIALLY DEFERRED
+- `approval_attachment_uploader_id_4bd4eb87_fk_accounts_user_id` FOREIGN KEY (uploader_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `approval_attachment_doc_id_3b2bcc9c` btree (doc_id)
+- `approval_attachment_uploader_id_4bd4eb87` btree (uploader_id)
+

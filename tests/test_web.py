@@ -40,9 +40,12 @@ class WebFlowTest(TestCase):
         r = self.client.post('/po/new/', {'partner': v1.pk, 'order_date': TODAY, **lines((pen.pk, 100, 300))})
         po = PurchaseOrder.objects.get()
         self.assertRedirects(r, f'/po/{po.pk}/')
-        self.client.post(f'/po/{po.pk}/submit/')
-        from purchase import services as ps
-        ps.approve_order(po.pk, self.u['lee'])          # 결재 화면은 14장
+        self.client.post(f'/po/{po.pk}/submit/', {'approver': [self.u['lee'].pk]})
+        doc = po.approvals.get()
+
+        self.login('lee')
+        self.assertContains(self.client.get('/approval/'), po.doc_no)
+        self.client.post(f'/approval/{doc.pk}/approve/', {'comment': '좋습니다'})
         po.refresh_from_db()
         self.assertEqual(po.status, 'APPROVED')
 
@@ -120,7 +123,7 @@ class EveryPageOpensTest(TestCase):
         urls = ['/', '/partners/', '/partners/new/', f'/partners/{Partner.objects.first().pk}/',
                 '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
                 '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
-                f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/login/',
+                f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/approval/', '/login/',
                 '/returns/', '/adjust/new/', '/counts/',
                 f'/receipt/{po.receipts.get().pk}/return/']
         for u in urls:
@@ -160,6 +163,42 @@ class Ch13ScreensTest(TestCase):
         self.assertEqual(StockBalance.objects.get(item=pen).qty, 85)
         for u in ['/returns/', '/adjust/new/', '/counts/', f'/counts/{c.pk}/']:
             self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class AttachExcelAuditTest(TestCase):
+    def setUp(self):
+        import tempfile
+        from django.test import override_settings
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ov = override_settings(MEDIA_ROOT=self.tmp.name)
+        self.ov.enable()
+        call_command('seed_demo', verbosity=0)
+        self.u = {u.username: u for u in User.objects.all()}
+
+    def tearDown(self):
+        self.ov.disable()
+        self.tmp.cleanup()
+
+    def test_attachment_permissions(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from approval import services as ap
+        from masters.models import Item, Partner
+        from purchase import services as ps
+        po = ps.create_order(Partner.objects.get(code='V001'), dt.date(2027, 3, 2),
+                             [(Item.objects.get(code='P001'), 1, 500)], self.u['kim'])
+        doc = ap.submit(po.pk, [self.u['lee']], self.u['kim'])
+        self.client.login(username='kim', password=PW)
+        r = self.client.post(f'/approval/{doc.pk}/attach/', {'file': SimpleUploadedFile('견적서.pdf', b'%PDF-1.4 test')}, follow=True)
+        self.assertContains(r, '첨부했습니다')
+        r = self.client.post(f'/approval/{doc.pk}/attach/', {'file': SimpleUploadedFile('run.exe', b'MZ')}, follow=True)
+        self.assertContains(r, '올릴 수 없는 파일 형식')
+        a = doc.attachments.get()
+        self.client.login(username='lee', password=PW)            # 결재자: 받을 수 있음
+        r = self.client.get(f'/attach/{a.pk}/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b''.join(r.streaming_content), b'%PDF-1.4 test')
+        self.client.login(username='park', password=PW)           # 상관없는 사람: 404
+        self.assertEqual(self.client.get(f'/attach/{a.pk}/').status_code, 404)
 
 
 class MenuByPermissionTest(TestCase):

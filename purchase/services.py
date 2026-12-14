@@ -71,6 +71,12 @@ def cancel_order(po_id, user):
 
 
 @transaction.atomic
+def recall_order(po_id, user):
+    """14장: 결재 회수 → 다시 작성 상태로."""
+    return _change_status(po_id, ['SUBMITTED'], 'DRAFT', user, 'RECALL')
+
+
+@transaction.atomic
 def create_receipt(po_id, warehouse, received_date, lines, user):
     """lines: [(order_line, qty), ...] 작성 상태로 만든다. 재고는 확정 때 움직인다."""
     po = PurchaseOrder.objects.select_for_update().get(pk=po_id)

@@ -3,6 +3,8 @@ import datetime as dt
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 
+from accounts.models import User
+from approval import services as ap
 from common.forms import LineFormSet, OrderHeadForm, lines_of, new_request_key
 from common.web import guarded, scoped
 from masters.models import Warehouse
@@ -36,17 +38,20 @@ def po_new(request):
 @guarded('purchase.view_purchaseorder')
 def po_detail(request, pk):
     po = get_object_or_404(scoped(PurchaseOrder.objects.all(), request.user), pk=pk)
+    approvers = User.objects.filter(is_active=True).exclude(pk=request.user.pk).order_by('username')
     return render(request, 'erp/po_detail.html', dict(
         po=po, lines=po.lines.order_by('line_no'), receipts=po.receipts.order_by('id'),
+        approvals=po.approvals.order_by('id'), approvers=approvers,
         warehouses=Warehouse.objects.all(), today=dt.date.today(), rkey=new_request_key()))
 
 
 @guarded('purchase.change_purchaseorder')
 def po_submit(request, pk):
     get_object_or_404(scoped(PurchaseOrder.objects.all(), request.user), pk=pk)   # 내 범위의 발주만
-    # 결재선·결재함은 14장. 지금은 상태만 '결재 중'으로 바꾸고, 승인은 셸에서 approve_order 로 한다.
     if request.method == 'POST':
-        ps.submit_order(pk, request.user)
+        ids = [i for i in request.POST.getlist('approver') if i]
+        users = [User.objects.get(pk=i) for i in ids]
+        ap.submit(pk, users, request.user, request.POST.get('comment', ''))
         messages.success(request, '결재를 올렸습니다.')
     return redirect('po_detail', pk)
 

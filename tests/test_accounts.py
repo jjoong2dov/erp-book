@@ -4,6 +4,7 @@ from django.test import TestCase
 
 from accounts.models import DataScope, Department, User
 from accounts.services import retire
+from approval import services as ap
 from common.services import BusinessError
 from common.web import scope_of, scoped
 from purchase import services as ps
@@ -17,8 +18,11 @@ class RetireAndScopeTest(TestCase):
         self.f = base()
         self.admin = User.objects.create_superuser('admin', password='pw-12345678')
 
-    def test_retire(self):
-        retire(self.f['u2'], dt.date(2027, 3, 31), self.admin)
+    def test_retire_returns_waiting_approvals(self):
+        po = ps.create_order(self.f['buyer'], D, [(self.f['pen'], 1, 500)], self.f['u1'])
+        doc = ap.submit(po.pk, [self.f['u2']], self.f['u1'])
+        waiting = retire(self.f['u2'], dt.date(2027, 3, 31), self.admin)
+        self.assertEqual(waiting, [doc])
         self.f['u2'].refresh_from_db()
         self.assertFalse(self.f['u2'].is_active)
         self.assertEqual(self.f['u2'].retired_at, dt.date(2027, 3, 31))

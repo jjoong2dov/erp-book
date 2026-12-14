@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth
 from django.urls import path
 
+from approval import views as av
 from common import views as cv
 from inventory import doc_views as dv
 from inventory import views as iv
@@ -51,5 +52,10 @@ urlpatterns = [
     path('counts/open/', dv.count_open, name='count_open'),
     path('counts/<int:pk>/', dv.count_detail, name='count_detail'),
 
+    path('approval/', av.inbox, name='approval_inbox'),
+    path('approval/<int:pk>/', av.detail, name='approval_detail'),
+    path('approval/<int:pk>/attach/', av.attach_upload, name='attach_upload'),
+    path('attach/<int:pk>/', av.attach_download, name='attach_download'),
+    path('approval/<int:pk>/<str:action>/', av.act, name='approval_act'),
 
 ]
