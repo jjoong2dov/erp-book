@@ -138,7 +138,8 @@ class EveryPageOpensTest(TestCase):
                 '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
                 f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/approval/', '/vouchers/',
                 '/balances/', '/payments/new/', f'/payments/{pay.pk}/', '/login/',
-                '/returns/', '/adjust/new/', '/counts/', '/close/',
+                '/stock/movement/', '/returns/', '/adjust/new/', '/counts/', '/close/',
+                '/stock/?xlsx=1', '/vouchers/?xlsx=1', '/stock/movement/?xlsx=1',
                 f'/receipt/{po.receipts.get().pk}/return/']
         for u in urls:
             with self.subTest(url=u):
@@ -214,6 +215,22 @@ class AttachExcelAuditTest(TestCase):
         self.client.login(username='park', password=PW)           # 상관없는 사람: 404
         self.assertEqual(self.client.get(f'/attach/{a.pk}/').status_code, 404)
 
+    def test_excel_and_audit(self):
+        sample_trades()
+        self.client.login(username='han', password=PW)
+        r = self.client.get('/stock/?xlsx=1')
+        self.assertEqual(r['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        import io
+        from openpyxl import load_workbook
+        ws = load_workbook(io.BytesIO(r.content)).active
+        self.assertEqual(ws['A1'].value, '품목 코드')
+        self.assertEqual(ws.max_row, 3)   # 머리줄 + 볼펜·노트
+        from masters.models import Item
+        Item.objects.filter(code='P001').update(name='=1+1')     # '=' 로 시작하는 이름도
+        ws = load_workbook(io.BytesIO(self.client.get('/stock/?xlsx=1').content)).active
+        cell = next(c for c in ws['B'] if c.value == '=1+1')
+        self.assertEqual(cell.data_type, 's')                     # 수식이 아니라 글자로 저장된다
+
 
 class CloseAndVoucherTest(TestCase):
     def test_close_and_voucher_filter(self):
@@ -222,6 +239,8 @@ class CloseAndVoucherTest(TestCase):
         self.client.login(username='choi', password=PW)
         r = self.client.get('/vouchers/?kind=PURCHASE&start=2027-03-01&end=2027-03-31')
         self.assertContains(r, '86,000')        # 볼펜 100×500 + 노트 30×1,200
+        r = self.client.get('/vouchers/?xlsx=1')
+        self.assertEqual(r.status_code, 200)
         r = self.client.post('/close/', {'yyyymm': '2027-03'}, follow=True)
         self.assertContains(r, '마감했습니다')
         from finance import services as fs
@@ -232,6 +251,21 @@ class CloseAndVoucherTest(TestCase):
         self.client.login(username='admin', password=PW)
         for u in ['/admin/', '/admin/accounts/user/', '/admin/inventory/stockopening/', '/admin/finance/partneropeningbalance/', '/close/']:
             self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class MovementReportTest(TestCase):
+    def test_movement_adds_up(self):
+        call_command('seed_demo', verbosity=0)
+        sample_trades()
+        from inventory.views import movement_rows
+        today = dt.date.today()
+        rows = {r['item__code']: r for r in movement_rows(today, today)}
+        pen = rows['P001']
+        self.assertEqual(pen['open_qty'] + pen['in_qty'] + pen['out_qty'], pen['end_qty'])
+        self.assertEqual(pen['end_qty'], StockBalance.objects.get(item__code='P001').qty)
+        self.client.login(username='han', password=PW)
+        self.assertContains(self.client.get('/stock/movement/'), '재고 수불부')
+        self.assertEqual(self.client.get('/stock/movement/?xlsx=1').status_code, 200)
 
 
 class MenuByPermissionTest(TestCase):

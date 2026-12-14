@@ -550,6 +550,7 @@
 - `inventory_stockledger_item_id_529f37d6` btree (item_id)
 - `inventory_stockledger_warehouse_id_12a16970` btree (warehouse_id)
 - `ix_ledger_item` btree (item_id, warehouse_id, id)
+- `ix_ledger_moved_at` btree (moved_at)
 
 ### inventory_stockopening
 

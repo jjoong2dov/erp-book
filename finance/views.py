@@ -23,6 +23,13 @@ def voucher_list(request):
         rows = rows.filter(voucher_date__gte=g['start'])
     if g.get('end'):
         rows = rows.filter(voucher_date__lte=g['end'])
+    if g.get('xlsx'):
+        from urllib.parse import quote
+        from common.excel import xlsx_response
+        return xlsx_response(quote('거래전표.xlsx'),
+                             ['번호', '일자', '구분', '거래처', '원문서', '공급가', '부가세', '합계', '결제', '남음'],
+                             [(v.doc_no, v.voucher_date, v.get_kind_display(), v.partner.name, v.source_type,
+                               v.supply_amount, v.vat, v.total, v.paid, v.outstanding) for v in rows])
     totals = rows.aggregate(s=Sum('supply_amount'), v=Sum('vat'), t=Sum('total'))
     return render(request, 'erp/voucher_list.html', dict(rows=rows[:300], q=g, totals=totals))
 

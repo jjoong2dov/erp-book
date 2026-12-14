@@ -6,7 +6,7 @@
 <div class="col-md-2"><input type="date" class="form-control form-control-sm" name="start" value="{{ q.start }}"></div>
 <div class="col-md-2"><input type="date" class="form-control form-control-sm" name="end" value="{{ q.end }}"></div>
 <div class="col-md-3"><button class="btn btn-sm btn-outline-secondary">조회</button>
-</div></form>
+<button class="btn btn-sm btn-outline-success" name="xlsx" value="1">엑셀로 내려받기</button></div></form>
 <table class="table table-sm"><thead><tr><th>번호</th><th>일자</th><th>구분</th><th>거래처</th><th>원문서</th><th class="num">공급가</th><th class="num">부가세</th><th class="num">합계</th><th class="num">결제</th><th class="num">남음</th></tr></thead><tbody>
 {% for v in rows %}<tr><td>{{ v.doc_no }}</td><td>{{ v.voucher_date|date:'Y-m-d' }}</td><td>{{ v.get_kind_display }}</td><td>{{ v.partner.name }}</td><td>{{ v.source_type }}</td>
 <td class="num">{{ v.supply_amount|won }}</td><td class="num">{{ v.vat|won }}</td><td class="num">{{ v.total|won }}</td><td class="num">{{ v.paid|won }}</td><td class="num">{{ v.outstanding|won }}</td></tr>{% empty %}<tr><td colspan="10">없습니다.</td></tr>{% endfor %}

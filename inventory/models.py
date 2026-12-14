@@ -46,7 +46,9 @@ class StockLedger(models.Model):
             # 같은 원문서 줄이 원장에 두 번 들어가지 않게(중복 확정 방지의 마지막 벽)
             models.UniqueConstraint(fields=['source_type', 'source_line_id'], name='uq_ledger_source'),
         ]
-        indexes = [models.Index(fields=['item', 'warehouse', 'id'], name='ix_ledger_item')]
+        indexes = [models.Index(fields=['item', 'warehouse', 'id'], name='ix_ledger_item'),
+                   # 16장: 기간으로 원장을 찾는 조회(수불부의 기간 부분, 기간 원장)
+                   models.Index(fields=['moved_at'], name='ix_ledger_moved_at')]
 
 
 class StockOpening(Stamped):
