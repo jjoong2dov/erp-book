@@ -4,7 +4,7 @@ from django.db.models import F
 from common.services import BusinessError, audit, next_doc_no, use_request_key
 from inventory.models import StockLedger
 from masters.services import price_on
-from inventory.services import lock_balances, stock_out
+from inventory.services import ensure_not_counting, lock_balances, stock_out
 
 from .models import SalesOrder, SalesOrderLine, Shipment, ShipmentLine
 
@@ -103,6 +103,8 @@ def confirm_shipment(shipment_id, user, request_key=None):
         ol.shipped_qty += l.qty
         ol.save(update_fields=['shipped_qty'])
     balances = lock_balances([(l.item_id, s.warehouse_id) for l in lines])
+    # 잔액 행을 잡은 뒤에 실사 여부를 본다. 실사 시작도 잔액 행을 잠그므로 둘 중 하나가 먼저 끝난다.
+    ensure_not_counting(s.warehouse_id)
     cost_total, sales_total = 0, 0
     for l in lines:
         unit_cost, amount = stock_out(balances[(l.item_id, s.warehouse_id)], l.qty,

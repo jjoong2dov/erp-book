@@ -30,18 +30,26 @@ def _write(balance, qty, amount, unit_cost, source_type, source_line_id, user, m
         source_type=source_type, source_line_id=source_line_id, created_by=user)
 
 
-def stock_in(balance, qty, unit_cost, source_type, source_line_id, user, moved_at=None):
-    """들어옴: 금액을 더하고 이동평균 단가를 다시 계산. balance 는 잠긴 행이어야 한다."""
+def stock_in(balance, qty, unit_cost, source_type, source_line_id, user, moved_at=None, amount=None):
+    """들어옴: 금액을 더하고 이동평균 단가를 다시 계산. balance 는 잠긴 행이어야 한다.
+    판매 반품처럼 들어올 금액이 정해져 있으면 amount 로 넘긴다(13장)."""
     if qty <= 0:
         raise BusinessError('입고 수량은 0보다 커야 합니다.')
     unit_cost = Decimal(unit_cost)
-    amount = int((unit_cost * qty).quantize(Decimal('1'), ROUND_HALF_UP))
+    if amount is None:
+        amount = int((unit_cost * qty).quantize(Decimal('1'), ROUND_HALF_UP))
     balance.qty += qty
     balance.amount += amount
     balance.avg_cost = (Decimal(balance.amount) / balance.qty).quantize(FOUR, ROUND_HALF_UP)
     balance.save(update_fields=['qty', 'amount', 'avg_cost'])
     _write(balance, qty, amount, unit_cost, source_type, source_line_id, user, moved_at)
     return amount
+
+
+def ensure_not_counting(warehouse_id):
+    from .models import StockCount
+    if StockCount.objects.filter(warehouse_id=warehouse_id, status='OPEN').exists():
+        raise BusinessError('재고 실사 중인 창고입니다. 실사를 확정한 뒤 처리하세요.')
 
 
 def stock_out(balance, qty, source_type, source_line_id, user, moved_at=None, unit_cost=None):

@@ -62,3 +62,93 @@ class StockOpening(Stamped):
             models.UniqueConstraint(fields=['item', 'warehouse'], name='uq_stock_opening'),
             models.CheckConstraint(condition=Q(qty__gt=0), name='ck_opening_qty'),
         ]
+
+
+class ReturnDoc(Stamped):
+    """반품. 판매 반품은 원출고 줄을, 구매 반품은 원입고 줄을 반드시 가리킨다."""
+    SALES, PURCHASE = 'SALES', 'PURCHASE'
+    DRAFT, CONFIRMED = 'DRAFT', 'CONFIRMED'
+    doc_no = models.CharField(max_length=20, unique=True)
+    kind = models.CharField(max_length=8, choices=[(SALES, '판매 반품'), (PURCHASE, '구매 반품')])
+    partner = models.ForeignKey('masters.Partner', on_delete=models.PROTECT)
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
+    return_date = models.DateField()
+    status = models.CharField(max_length=10, default=DRAFT, db_default=DRAFT,
+                              choices=[(DRAFT, '작성'), (CONFIRMED, '확정')])
+    reason = models.CharField(max_length=200)
+    total = models.BigIntegerField(default=0, db_default=0)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=Q(kind__in=['SALES', 'PURCHASE']),
+                                              name='ck_return_kind')]
+
+
+class ReturnLine(models.Model):
+    doc = models.ForeignKey(ReturnDoc, on_delete=models.CASCADE, related_name='lines')
+    item = models.ForeignKey(Item, on_delete=models.PROTECT)
+    shipment_line = models.ForeignKey('sales.ShipmentLine', on_delete=models.PROTECT,
+                                      null=True, blank=True, related_name='return_lines')
+    receipt_line = models.ForeignKey('purchase.ReceiptLine', on_delete=models.PROTECT,
+                                     null=True, blank=True, related_name='return_lines')
+    qty = models.BigIntegerField()
+    price = models.BigIntegerField(default=0, db_default=0)  # 거래처에 돌려주거나 받을 단가(원)
+    unit_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0, db_default=0)
+    cost_amount = models.BigIntegerField(default=0, db_default=0)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(qty__gt=0), name='ck_return_line_qty'),
+            # 둘 중 정확히 하나만 가리킨다
+            models.CheckConstraint(
+                condition=(Q(shipment_line__isnull=False) & Q(receipt_line__isnull=True)) |
+                          (Q(shipment_line__isnull=True) & Q(receipt_line__isnull=False)),
+                name='ck_return_line_source'),
+        ]
+
+
+class StockAdjustment(Stamped):
+    doc_no = models.CharField(max_length=20, unique=True)
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
+    adjust_date = models.DateField()
+    reason_code = models.CharField(max_length=20)  # 공통 코드 ADJ_REASON: 파손, 분실, 실사 차이 ...
+    memo = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=10, default='DRAFT', db_default='DRAFT')
+
+
+class AdjustmentLine(models.Model):
+    adjustment = models.ForeignKey(StockAdjustment, on_delete=models.CASCADE, related_name='lines')
+    item = models.ForeignKey(Item, on_delete=models.PROTECT)
+    qty = models.BigIntegerField()  # +늘림 / -줄임
+    unit_cost = models.DecimalField(max_digits=18, decimal_places=4, default=0, db_default=0)
+    amount = models.BigIntegerField(default=0, db_default=0)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=~Q(qty=0), name='ck_adj_line_qty')]
+
+
+class StockCount(Stamped):
+    """재고 실사. 진행 중(OPEN)인 창고는 입출고를 막는다."""
+    OPEN, CONFIRMED = 'OPEN', 'CONFIRMED'
+    doc_no = models.CharField(max_length=20, unique=True)
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
+    count_date = models.DateField()
+    status = models.CharField(max_length=10, default=OPEN, db_default=OPEN)
+    adjustment = models.OneToOneField(StockAdjustment, on_delete=models.PROTECT, null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['warehouse'], condition=Q(status='OPEN'),
+                                               name='uq_one_open_count_per_wh')]
+
+
+class StockCountLine(models.Model):
+    count = models.ForeignKey(StockCount, on_delete=models.CASCADE, related_name='lines')
+    item = models.ForeignKey(Item, on_delete=models.PROTECT)
+    book_qty = models.BigIntegerField()
+    counted_qty = models.BigIntegerField(null=True, blank=True)
+
+    @property
+    def diff(self):
+        return None if self.counted_qty is None else self.counted_qty - self.book_qty
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['count', 'item'], name='uq_count_item')]

@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<h4>재고 실사</h4>
+<form method="post" action="{% url 'count_open' %}" class="row g-2 mb-3">{% csrf_token %}
+<div class="col-md-2"><input type="date" class="form-control form-control-sm" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="warehouse">{% for w in warehouses %}<option value="{{ w.pk }}">{{ w.name }}</option>{% endfor %}</select></div>
+<div class="col-md-2"><button class="btn btn-sm btn-primary">실사 시작</button></div></form>
+<table class="table table-sm w-auto"><thead><tr><th>번호</th><th>창고</th><th>일자</th><th>상태</th></tr></thead><tbody>
+{% for c in rows %}<tr><td><a href="{% url 'count_detail' c.pk %}">{{ c.doc_no }}</a></td><td>{{ c.warehouse }}</td><td>{{ c.count_date|date:'Y-m-d' }}</td><td>{{ c.status }}</td></tr>{% empty %}<tr><td colspan="4">없습니다.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

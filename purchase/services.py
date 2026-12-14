@@ -4,7 +4,7 @@ from django.db.models import F
 from common.services import BusinessError, audit, next_doc_no, use_request_key
 from inventory.models import StockLedger
 from masters.services import price_on
-from inventory.services import lock_balances, stock_in
+from inventory.services import ensure_not_counting, lock_balances, stock_in
 
 from .models import PurchaseOrder, PurchaseOrderLine, Receipt, ReceiptLine
 
@@ -114,6 +114,8 @@ def confirm_receipt(receipt_id, user, request_key=None):
         ol.received_qty += l.qty
         ol.save(update_fields=['received_qty'])
     balances = lock_balances([(l.item_id, r.warehouse_id) for l in lines])
+    # 잔액 행을 잡은 뒤에 실사 여부를 본다. 실사 시작도 잔액 행을 잠그므로 둘 중 하나가 먼저 끝난다.
+    ensure_not_counting(r.warehouse_id)
     for l in lines:
         stock_in(balances[(l.item_id, r.warehouse_id)], l.qty, l.unit_cost,
                  StockLedger.RECEIPT, l.pk, user)

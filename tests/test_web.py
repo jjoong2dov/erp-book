@@ -121,10 +121,45 @@ class EveryPageOpensTest(TestCase):
                 '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
                 '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
                 f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/login/',
-                ]
+                '/returns/', '/adjust/new/', '/counts/',
+                f'/receipt/{po.receipts.get().pk}/return/']
         for u in urls:
             with self.subTest(url=u):
                 self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
+class Ch13ScreensTest(TestCase):
+    def setUp(self):
+        call_command('seed_demo', verbosity=0)
+        sample_trades()
+        self.client.login(username='han', password=PW)
+
+    def test_purchase_return_adjust_count(self):
+        from masters.models import Item, Warehouse
+        from purchase.models import Receipt
+        pen, wh = Item.objects.get(code='P001'), Warehouse.objects.get(code='W1')
+        rc = Receipt.objects.get()
+        line = rc.lines.get(item=pen)
+        self.assertContains(self.client.get('/po/%d/' % rc.order_id), '반품')
+        r = self.client.post(f'/receipt/{rc.pk}/return/', {'day': '2027-03-03', 'reason': '불량', f'qty_{line.pk}': 10}, follow=True)
+        self.assertContains(r, '반품을 확정')
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 90)
+        r = self.client.post('/adjust/new/', {'day': '2027-03-03', 'warehouse': wh.pk, 'item': pen.pk, 'qty': -2, 'reason': 'BROKEN'}, follow=True)
+        self.assertContains(r, '재고 조정을 반영')
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 88)
+        r = self.client.post('/counts/open/', {'day': '2027-03-04', 'warehouse': wh.pk}, follow=True)
+        self.assertContains(r, '실사를 시작')
+        from inventory.models import StockCount
+        c = StockCount.objects.get()
+        data = {f'cnt_{l.pk}': (85 if l.item_id == pen.pk else l.book_qty) for l in c.lines.all()}
+        half = {k: v for k, v in data.items() if k == f'cnt_{c.lines.get(item=pen).pk}'}
+        r = self.client.post(f'/counts/{c.pk}/', {**half, 'confirm': '1'}, follow=True)   # 다 세지 않고 확정
+        self.assertContains(r, '센 수량은 저장했습니다')
+        self.assertEqual(c.lines.get(item=pen).counted_qty, 85)                    # 넣은 수량은 남는다
+        self.client.post(f'/counts/{c.pk}/', {**data, 'confirm': '1'})
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 85)
+        for u in ['/returns/', '/adjust/new/', '/counts/', f'/counts/{c.pk}/']:
+            self.assertEqual(self.client.get(u).status_code, 200, u)
 
 
 class MenuByPermissionTest(TestCase):
@@ -132,13 +167,13 @@ class MenuByPermissionTest(TestCase):
         call_command('seed_demo', verbosity=0)
         self.client.login(username='han', password=PW)          # 창고
         home = self.client.get('/').content.decode()
-        self.assertIn('재고 현황', home)       # 재고 실사 메뉴는 13장
+        self.assertIn('재고 실사', home)
         self.assertNotIn('발주 작성', home)
         self.client.login(username='choi', password=PW)         # 재무
         home = self.client.get('/').content.decode()
         self.assertIn('거래처별 단가', home)     # 재무 메뉴(월 마감)는 15장
         self.assertNotIn('>구매<', home)
-        self.assertNotIn('재고 현황', home)
+        self.assertNotIn('재고 실사', home)
         self.assertNotIn('출고 기다리는 수주', home)
 
 
@@ -151,6 +186,7 @@ class ScopeOnChildDocsTest(TestCase):
         jung = User.objects.create_user('jung', password=PW)          # 범위 OWN, 창고 권한
         jung.groups.set(User.objects.get(username='han').groups.all())
         self.client.login(username='jung', password=PW)
+        self.assertEqual(self.client.get(f'/receipt/{rc.pk}/return/').status_code, 404)
         self.assertEqual(self.client.post(f'/receipt/{rc.pk}/confirm/').status_code, 404)
         lim = User.objects.create_user('lim', password=PW)            # 범위 OWN, 구매 권한
         lim.groups.set(User.objects.get(username='kim').groups.all())

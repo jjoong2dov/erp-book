@@ -324,6 +324,123 @@
 
 ## 재고
 
+### inventory_adjustmentline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| unit_cost | numeric(18,4) | 아니오 | 0 |
+| amount | bigint | 아니오 | 0 |
+| item_id | bigint | 아니오 |  |
+| adjustment_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_adj_line_qty` CHECK ((NOT (qty = 0)))
+- `inventory_adjustment_adjustment_id_0c3a0f44_fk_inventory` FOREIGN KEY (adjustment_id) REFERENCES inventory_stockadjustment(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_adjustmentline_item_id_8ed36e0d_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `inventory_adjustmentline_adjustment_id_0c3a0f44` btree (adjustment_id)
+- `inventory_adjustmentline_item_id_8ed36e0d` btree (item_id)
+
+### inventory_returndoc
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| kind | character varying(8) | 아니오 |  |
+| return_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| reason | character varying(200) | 아니오 |  |
+| total | bigint | 아니오 | 0 |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_return_kind` CHECK (((kind)::text = ANY ((ARRAY['SALES'::character varying, 'PURCHASE'::character varying])::text[])))
+- `inventory_returndoc_created_by_id_c31fa801_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_partner_id_4a62d0c1_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_updated_by_id_33575162_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_warehouse_id_87db03f7_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returndoc_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `inventory_returndoc_created_by_id_c31fa801` btree (created_by_id)
+- `inventory_returndoc_doc_no_e9b955be_like` btree (doc_no varchar_pattern_ops)
+- `inventory_returndoc_partner_id_4a62d0c1` btree (partner_id)
+- `inventory_returndoc_updated_by_id_33575162` btree (updated_by_id)
+- `inventory_returndoc_warehouse_id_87db03f7` btree (warehouse_id)
+
+### inventory_returnline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| qty | bigint | 아니오 |  |
+| price | bigint | 아니오 | 0 |
+| unit_cost | numeric(18,4) | 아니오 | 0 |
+| cost_amount | bigint | 아니오 | 0 |
+| doc_id | bigint | 아니오 |  |
+| item_id | bigint | 아니오 |  |
+| receipt_line_id | bigint | 예 |  |
+| shipment_line_id | bigint | 예 |  |
+
+제약:
+
+- `ck_return_line_qty` CHECK ((qty > 0))
+- `ck_return_line_source` CHECK ((((shipment_line_id IS NOT NULL) AND (receipt_line_id IS NULL)) OR ((shipment_line_id IS NULL) AND (receipt_line_id IS NOT NULL))))
+- `inventory_returnline_doc_id_edd068f7_fk_inventory_returndoc_id` FOREIGN KEY (doc_id) REFERENCES inventory_returndoc(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returnline_item_id_f6c913b0_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returnline_receipt_line_id_662976e5_fk_purchase_` FOREIGN KEY (receipt_line_id) REFERENCES purchase_receiptline(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_returnline_shipment_line_id_151ec1df_fk_sales_shi` FOREIGN KEY (shipment_line_id) REFERENCES sales_shipmentline(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `inventory_returnline_doc_id_edd068f7` btree (doc_id)
+- `inventory_returnline_item_id_f6c913b0` btree (item_id)
+- `inventory_returnline_receipt_line_id_662976e5` btree (receipt_line_id)
+- `inventory_returnline_shipment_line_id_151ec1df` btree (shipment_line_id)
+
+### inventory_stockadjustment
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| adjust_date | date | 아니오 |  |
+| reason_code | character varying(20) | 아니오 |  |
+| memo | character varying(200) | 아니오 |  |
+| status | character varying(10) | 아니오 | 'DRAFT'::character varying |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `inventory_stockadjus_created_by_id_d3ef1412_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockadjus_updated_by_id_2ac866ac_fk_accounts_` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockadjus_warehouse_id_11cb04bf_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockadjustment_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `inventory_stockadjustment_created_by_id_d3ef1412` btree (created_by_id)
+- `inventory_stockadjustment_doc_no_85d9eecc_like` btree (doc_no varchar_pattern_ops)
+- `inventory_stockadjustment_updated_by_id_2ac866ac` btree (updated_by_id)
+- `inventory_stockadjustment_warehouse_id_11cb04bf` btree (warehouse_id)
+
 ### inventory_stockbalance
 
 | 컬럼 | 자료형 | NULL | 기본값 |
@@ -347,6 +464,59 @@
 
 - `inventory_stockbalance_item_id_40ac5a92` btree (item_id)
 - `inventory_stockbalance_warehouse_id_67bbc785` btree (warehouse_id)
+
+### inventory_stockcount
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| count_date | date | 아니오 |  |
+| status | character varying(10) | 아니오 | 'OPEN'::character varying |
+| adjustment_id | bigint | 예 |  |
+| created_by_id | bigint | 예 |  |
+| updated_by_id | bigint | 예 |  |
+| warehouse_id | bigint | 아니오 |  |
+
+제약:
+
+- `inventory_stockcount_adjustment_id_8995e4ef_fk_inventory` FOREIGN KEY (adjustment_id) REFERENCES inventory_stockadjustment(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_created_by_id_8cd48ecb_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_updated_by_id_fda6265a_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_warehouse_id_b3b8e640_fk_masters_w` FOREIGN KEY (warehouse_id) REFERENCES masters_warehouse(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcount_adjustment_id_key` UNIQUE (adjustment_id)
+- `inventory_stockcount_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `inventory_stockcount_created_by_id_8cd48ecb` btree (created_by_id)
+- `inventory_stockcount_doc_no_39d31f8f_like` btree (doc_no varchar_pattern_ops)
+- `inventory_stockcount_updated_by_id_fda6265a` btree (updated_by_id)
+- `inventory_stockcount_warehouse_id_b3b8e640` btree (warehouse_id)
+- `uq_one_open_count_per_wh` btree (warehouse_id) WHERE ((status)::text = 'OPEN'::text)
+
+### inventory_stockcountline
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| book_qty | bigint | 아니오 |  |
+| counted_qty | bigint | 예 |  |
+| count_id | bigint | 아니오 |  |
+| item_id | bigint | 아니오 |  |
+
+제약:
+
+- `inventory_stockcount_count_id_9ae37af5_fk_inventory` FOREIGN KEY (count_id) REFERENCES inventory_stockcount(id) DEFERRABLE INITIALLY DEFERRED
+- `inventory_stockcountline_item_id_db2e492d_fk_masters_item_id` FOREIGN KEY (item_id) REFERENCES masters_item(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_count_item` UNIQUE (count_id, item_id)
+
+인덱스:
+
+- `inventory_stockcountline_count_id_9ae37af5` btree (count_id)
+- `inventory_stockcountline_item_id_db2e492d` btree (item_id)
 
 ### inventory_stockledger
 
