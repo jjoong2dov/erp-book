@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<h4>{{ title }}</h4>
+<form method="post" class="col-md-6">{% csrf_token %}
+{% for f in form %}<div class="mb-2"><label class="form-label">{{ f.label }}</label>
+{% if f.field.widget.input_type == 'checkbox' %}<div>{{ f }}</div>{% else %}{{ f|add_class }}{% endif %}
+{% for e in f.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>{% endfor %}
+{% for e in form.non_field_errors %}<div class="alert alert-danger">{{ e }}</div>{% endfor %}
+<button class="btn btn-primary">저장</button></form>
+{% endblock %}

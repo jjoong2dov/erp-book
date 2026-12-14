@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-4">
+<h4 class="mb-3">로그인</h4>
+{% if form.errors %}<div class="alert alert-danger">아이디 또는 비밀번호가 맞지 않습니다.</div>{% endif %}
+<form method="post">{% csrf_token %}
+ <div class="mb-2"><label class="form-label">아이디</label><input class="form-control" name="username" autofocus></div>
+ <div class="mb-3"><label class="form-label">비밀번호</label><input class="form-control" type="password" name="password"></div>
+ <button class="btn btn-primary w-100">로그인</button>
+</form></div></div>
+{% endblock %}

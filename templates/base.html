@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}예제상사 ERP{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+<style>td.num,th.num{text-align:right}.table td{vertical-align:middle}</style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg bg-dark navbar-dark mb-3">
+ <div class="container-fluid">
+  <a class="navbar-brand" href="{% url 'home' %}">예제상사 ERP</a>
+  {% if user.is_authenticated %}
+  <ul class="navbar-nav me-auto">
+  </ul>
+  <span class="navbar-text me-3">{{ user.last_name }}{{ user.first_name|default:user.username }}</span>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-light">로그아웃</button></form>
+  {% endif %}
+ </div>
+</nav>
+<main class="container-fluid">
+ {% for m in messages %}<div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %}">{{ m }}</div>{% endfor %}
+ {% block content %}{% endblock %}
+</main>
+<script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+</body>
+</html>
