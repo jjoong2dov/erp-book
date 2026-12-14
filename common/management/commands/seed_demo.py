@@ -1,10 +1,11 @@
-"""예제상사 초기 데이터: 역할(권한 그룹)·부서·사용자.
+"""예제상사 초기 데이터: 역할(권한 그룹)·부서·사용자·코드.
 python manage.py seed_demo  (여러 번 실행해도 같은 결과)"""
 from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from accounts.models import DataScope, Department, User
+from common.models import CommonCode, CommonCodeGroup
 
 ROLES = {'구매': [], '창고': [], '영업': [], '재무': [], '기준정보': []}   # 권한은 9장부터 화면과 함께 붙인다
 # (아이디, 성, 이름, 부서, 역할들, 데이터 범위)
@@ -15,6 +16,12 @@ USERS = [
     ('han', '한', '창고', 'LOGI', ['창고'], 'ALL'),
     ('choi', '최', '재무', 'FIN', ['재무', '기준정보'], 'ALL'),
 ]
+CODES = {
+    'UNIT': [('EA', '개'), ('BOX', '상자'), ('PK', '묶음')],
+    'POSITION': [('STAFF', '사원'), ('MGR', '팀장'), ('CEO', '대표')],
+    'ADJ_REASON': [('BROKEN', '파손'), ('LOST', '분실'), ('FOUND', '발견'), ('COUNT', '실사 차이')],
+    'PAY_METHOD': [('BANK', '계좌 이체'), ('CARD', '카드'), ('CASH', '현금')],
+}
 
 
 class Command(BaseCommand):
@@ -25,6 +32,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *a, password, **kw):
+        for g, codes in CODES.items():
+            grp, _ = CommonCodeGroup.objects.get_or_create(code=g, defaults={'name': g})
+            for i, (c, n) in enumerate(codes):
+                CommonCode.objects.update_or_create(group=grp, code=c, defaults={'name': n, 'sort': i})
         for name, perms in ROLES.items():
             g, _ = Group.objects.get_or_create(name=name)
             g.permissions.set([Permission.objects.get(content_type__app_label=p.split('.')[0],

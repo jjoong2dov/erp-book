@@ -1,7 +1,7 @@
 """6장: 퇴사 처리."""
 from django.db import transaction
 
-from common.services import BusinessError
+from common.services import BusinessError, audit
 
 
 @transaction.atomic
@@ -15,4 +15,5 @@ def retire(user, day, by):
         raise BusinessError('이미 퇴사 처리된 사용자입니다.')
     user.is_active, user.retired_at = False, day
     user.save(update_fields=['is_active', 'retired_at'])
+    audit(by, 'RETIRE', user, after={'retired_at': day.isoformat()})
     return []

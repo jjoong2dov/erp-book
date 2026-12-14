@@ -106,3 +106,97 @@
 - `accounts_user_user_permissions_permission_id_113bb443` btree (permission_id)
 - `accounts_user_user_permissions_user_id_e4f0a161` btree (user_id)
 
+## 공통
+
+### common_auditlog
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| action | character varying(30) | 아니오 |  |
+| table | character varying(60) | 아니오 |  |
+| row_id | bigint | 아니오 |  |
+| before | jsonb | 예 |  |
+| after | jsonb | 예 |  |
+| at | timestamp with time zone | 아니오 |  |
+| ip | inet | 예 |  |
+| actor_id | bigint | 예 |  |
+
+제약:
+
+- `common_auditlog_actor_id_b5d8ed35_fk_accounts_user_id` FOREIGN KEY (actor_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `common_auditlog_actor_id_b5d8ed35` btree (actor_id)
+- `ix_audit_at` btree (at)
+- `ix_audit_row` btree ("table", row_id)
+
+### common_commoncode
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(30) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+| sort | smallint | 아니오 | 0 |
+| is_active | boolean | 아니오 | true |
+| group_id | bigint | 아니오 |  |
+
+제약:
+
+- `common_commoncode_sort_check` CHECK ((sort >= 0))
+- `common_commoncode_group_id_f03ebcee_fk_common_co` FOREIGN KEY (group_id) REFERENCES common_commoncodegroup(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_common_code` UNIQUE (group_id, code)
+
+인덱스:
+
+- `common_commoncode_group_id_f03ebcee` btree (group_id)
+
+### common_commoncodegroup
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| code | character varying(30) | 아니오 |  |
+| name | character varying(100) | 아니오 |  |
+
+제약:
+
+- `common_commoncodegroup_code_key` UNIQUE (code)
+
+인덱스:
+
+- `common_commoncodegroup_code_41772c20_like` btree (code varchar_pattern_ops)
+
+### common_docsequence
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| doc_type | character varying(10) | 아니오 |  |
+| year | smallint | 아니오 |  |
+| last_no | integer | 아니오 | 0 |
+
+제약:
+
+- `common_docsequence_last_no_check` CHECK ((last_no >= 0))
+- `common_docsequence_year_check` CHECK ((year >= 0))
+- `uq_doc_sequence` UNIQUE (doc_type, year)
+
+### common_requestkey
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| key | character varying(64) | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+
+제약:
+
+- `common_requestkey_key_key` UNIQUE (key)
+
+인덱스:
+
+- `common_requestkey_key_b9ac9cd0_like` btree (key varchar_pattern_ops)
+
