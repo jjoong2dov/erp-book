@@ -68,5 +68,6 @@ class FinanceTest(FlowMixin, TestCase):
         c.lines.update(counted_qty=9)
         with self.assertRaisesMessage(BusinessError, '마감된 기간'):
             ds.confirm_count(c.pk, self.f['u1'])
-        with self.assertRaisesMessage(BusinessError, '올바르지'):
-            fs.close_period('202713', self.f['u1'])
+        for bad in ('202713', '000001', '２０２７01'):
+            with self.assertRaisesMessage(BusinessError, '올바르지'):
+                fs.close_period(bad, self.f['u1'])

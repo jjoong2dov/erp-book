@@ -42,6 +42,10 @@ class ReturnsTest(FlowMixin, TestCase):
             sl.refresh_from_db()
         b = self.bal()
         self.assertEqual((b.qty, b.amount), (6, 603))         # 나간 원가가 1원도 다르지 않게 돌아온다
+        sl2 = self.shipped(6)                                 # 반품 문서 한 장에 같은 출고 줄을 두 번 적어도
+        d = ds.create_sales_return(self.f['seller'], self.f['wh'], D, [(sl2, 1), (sl2, 5)], '불량', self.f['u1'])
+        ds.confirm_return(d.pk, self.f['u1'])
+        self.assertEqual(self.bal().amount, 603)
 
     def test_purchase_return_at_receipt_cost(self):
         po1 = self.buy(10, 500)

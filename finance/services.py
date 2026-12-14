@@ -77,7 +77,7 @@ def partner_balance(partner):
 @transaction.atomic
 def close_period(yyyymm, user):
     """월 마감. INSERT 는 진행 중인 확정(SHARE 잠금)이 모두 끝날 때까지 기다린다."""
-    if not re.fullmatch(r'\d{6}', yyyymm) or not 1 <= int(yyyymm[4:]) <= 12:
+    if not re.fullmatch(r'[0-9]{6}', yyyymm) or int(yyyymm[:4]) < 1 or not 1 <= int(yyyymm[4:]) <= 12:
         raise BusinessError('마감할 달이 올바르지 않습니다.')
     # 마감끼리도 줄을 세운다. 이 잠금은 자기 자신과, 확정 쪽의 SHARE 잠금과 모두 부딪친다.
     with connection.cursor() as c:

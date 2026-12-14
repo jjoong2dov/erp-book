@@ -111,3 +111,41 @@ class ConcurrentDocNoTest(TransactionTestCase):
         [t.join(10) for t in ts]
         self.assertEqual(errors, [])
         self.assertEqual(sorted(got), [f'PO-2030-000{i}' for i in range(1, 6)])
+
+
+class CountStartWaitsForNewItemTest(TransactionTestCase):
+    """창고에 처음 들어오는 품목의 입고가 진행 중일 때 실사를 시작하면,
+    실사는 그 입고가 끝나기를 기다렸다가 새 품목까지 장부에 적는다(13장)."""
+
+    def test_new_balance_row_is_counted(self):
+        import time
+        from inventory import doc_services as ds
+        from inventory.models import StockLedger
+        from inventory.services import ensure_not_counting, lock_balances, stock_in
+        f = base()
+        holding = threading.Event()
+
+        def receiver():
+            try:
+                with transaction.atomic():
+                    b = lock_balances([(f['note'].pk, f['wh'].pk)])[(f['note'].pk, f['wh'].pk)]   # 새 잔액 행
+                    ensure_not_counting(f['wh'].pk)
+                    stock_in(b, 3, 1000, StockLedger.OPEN, 1, f['u1'])
+                    holding.set()
+                    time.sleep(0.5)               # 확정 작업이 오래 걸린다고 치자
+            finally:
+                connection.close()
+
+        def counter():
+            try:
+                holding.wait(5)
+                ds.open_count(f['wh'], D, f['u1'])
+            finally:
+                connection.close()
+
+        ts = [threading.Thread(target=receiver), threading.Thread(target=counter)]
+        [t.start() for t in ts]
+        [t.join(10) for t in ts]
+        from inventory.models import StockCount
+        line = StockCount.objects.get().lines.get(item=f['note'])
+        self.assertEqual(line.book_qty, 3)

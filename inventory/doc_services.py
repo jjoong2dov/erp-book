@@ -1,10 +1,9 @@
 """13장: 반품·재고 조정·실사."""
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db import transaction
+from django.db import connection, transaction
 
 from common.services import BusinessError, audit, next_doc_no
-from masters.models import Warehouse
 
 from .models import (AdjustmentLine, ReturnDoc, ReturnLine, StockAdjustment, StockBalance,
                      StockCount, StockCountLine, StockLedger)
@@ -64,6 +63,7 @@ def confirm_return(doc_id, user):
         src = {x.pk: x for x in ReceiptLine.objects.select_for_update()
                .filter(pk__in=sorted(l.receipt_line_id for l in lines)).order_by('pk')}
         key = 'receipt_line_id'
+    done = {pk: o.returned_qty for pk, o in src.items()}   # 이 반품 전까지 돌아온 수량
     for l in lines:
         o = src[getattr(l, key)]
         if o.returned_qty + l.qty > o.qty:
@@ -76,12 +76,13 @@ def confirm_return(doc_id, user):
     for l in lines:
         b, o = balances[(l.item_id, d.warehouse_id)], src[getattr(l, key)]
         if d.kind == 'SALES':
-            # 판매 반품: 나갈 때의 원가 그대로 되돌려 넣는다
-            # 출고 원가(o.amount)를 수량 비율로 나눠 되돌린다. 누적으로 계산해서
-            # 여러 번 나눠 반품해도 전부 돌아오면 출고 원가와 1원도 다르지 않다.
+            # 판매 반품: 나갈 때의 원가(o.amount)를 수량 비율로 나눠 되돌린다. 누적 몫의 차이로
+            # 계산하므로 여러 번 나눠 반품해도 전부 돌아오면 출고 원가와 1원도 다르지 않다.
             def share(n):
                 return int((Decimal(o.amount) * n / o.qty).quantize(Decimal('1'), ROUND_HALF_UP))
-            amount = share(o.returned_qty) - share(o.returned_qty - l.qty)
+            before = done[o.pk]
+            done[o.pk] = before + l.qty
+            amount = share(before + l.qty) - share(before)
             stock_in(b, l.qty, o.unit_cost, StockLedger.SALES_RET, l.pk, user, amount=amount)
             l.unit_cost, l.cost_amount = o.unit_cost, amount
         else:
@@ -138,9 +139,10 @@ def open_count(warehouse, day, user):
     """실사 시작: 지금 장부 수량을 적어 두고, 이 창고 입출고를 막는다."""
     # 이 창고의 잔액 행을 모두 잠근다. 진행 중인 입출고가 끝나기를 기다렸다가 장부 수량을 적고,
     # 실사가 확정되기 전에는 입출고가 잔액 행을 잡은 뒤 실사 중임을 보고 멈춘다.
-    # 창고 행을 먼저 잠근다. 새 품목의 잔액 행을 만드는 입출고는 외래 키 때문에 창고 행에
-    # 공유 잠금을 걸므로, 그런 입출고가 끝나기를 기다렸다가 새 행까지 포함해 장부를 적는다.
-    Warehouse.objects.select_for_update().get(pk=warehouse.pk)
+    # 잔액 테이블 전체를 잠근다. 진행 중인 입출고(잔액 행 잠금·새 잔액 행 만들기)가 모두 끝나기를
+    # 기다렸다가 새 행까지 포함해 장부를 적는다. 잠시 모든 창고의 입출고가 기다린다(10장 reconcile 과 같은 방법).
+    with connection.cursor() as cur:
+        cur.execute('LOCK TABLE inventory_stockbalance IN EXCLUSIVE MODE')
     pairs = list(StockBalance.objects.filter(warehouse=warehouse).values_list('item_id', 'warehouse_id'))
     balances = lock_balances(pairs)
     c = StockCount.objects.create(doc_no=next_doc_no('SC', day), warehouse=warehouse,

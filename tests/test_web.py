@@ -170,6 +170,10 @@ class Ch13ScreensTest(TestCase):
         from inventory.models import StockCount
         c = StockCount.objects.get()
         data = {f'cnt_{l.pk}': (85 if l.item_id == pen.pk else l.book_qty) for l in c.lines.all()}
+        half = {k: v for k, v in data.items() if k == f'cnt_{c.lines.get(item=pen).pk}'}
+        r = self.client.post(f'/counts/{c.pk}/', {**half, 'confirm': '1'}, follow=True)   # 다 세지 않고 확정
+        self.assertContains(r, '센 수량은 저장했습니다')
+        self.assertEqual(c.lines.get(item=pen).counted_qty, 85)                    # 넣은 수량은 남는다
         self.client.post(f'/counts/{c.pk}/', {**data, 'confirm': '1'})
         self.assertEqual(StockBalance.objects.get(item=pen).qty, 85)
         for u in ['/returns/', '/adjust/new/', '/counts/', f'/counts/{c.pk}/']:
