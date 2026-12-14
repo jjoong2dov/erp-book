@@ -21,3 +21,14 @@ class User(AbstractUser):
     position_code = models.CharField(max_length=30, blank=True)  # 공통 코드 POSITION
     retired_at = models.DateField(null=True, blank=True)
 
+
+class DataScope(models.Model):
+    """데이터 범위: 이 사용자가 남의 문서를 어디까지 볼 수 있나."""
+    OWN, DEPT, ALL = 'OWN', 'DEPT', 'ALL'
+    CHOICES = [(OWN, '내 것'), (DEPT, '내 부서'), (ALL, '전체')]
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='data_scope')
+    scope = models.CharField(max_length=4, choices=CHOICES, default=OWN, db_default=OWN)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(scope__in=['OWN', 'DEPT', 'ALL']),
+                                              name='ck_data_scope')]

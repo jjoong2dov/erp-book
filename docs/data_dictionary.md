@@ -2,6 +2,20 @@
 
 ## 사용자·권한
 
+### accounts_datascope
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| scope | character varying(4) | 아니오 | 'OWN'::character varying |
+| user_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_data_scope` CHECK (((scope)::text = ANY ((ARRAY['OWN'::character varying, 'DEPT'::character varying, 'ALL'::character varying])::text[])))
+- `accounts_datascope_user_id_e61d347c_fk_accounts_user_id` FOREIGN KEY (user_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `accounts_datascope_user_id_key` UNIQUE (user_id)
+
 ### accounts_department
 
 | 컬럼 | 자료형 | NULL | 기본값 |

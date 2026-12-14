@@ -1,4 +1,4 @@
-"""화면 공통: 업무 오류를 화면 메시지로."""
+"""화면 공통: 데이터 범위 거르기, 업무 오류를 화면 메시지로."""
 from functools import wraps
 
 from django.contrib import messages
@@ -8,6 +8,22 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from .services import BusinessError
 
+
+def scope_of(user):
+    if user.is_superuser:
+        return 'ALL'
+    ds = getattr(user, 'data_scope', None)
+    return ds.scope if ds else 'OWN'
+
+
+def scoped(qs, user):
+    """내 것 / 내 부서 / 전체. 목록과 상세 모두 이걸 거쳐야 다른 부서 문서를 못 연다."""
+    s = scope_of(user)
+    if s == 'ALL':
+        return qs
+    if s == 'DEPT' and user.department_id:
+        return qs.filter(created_by__department_id=user.department_id)
+    return qs.filter(created_by=user)
 
 
 def guarded(perm):
