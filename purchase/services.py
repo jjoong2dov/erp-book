@@ -106,6 +106,9 @@ def confirm_receipt(receipt_id, user, request_key=None):
     r = Receipt.objects.select_for_update().get(pk=receipt_id)
     if r.status != 'DRAFT':
         raise BusinessError('이미 확정했거나 취소한 입고입니다.')
+    # 발주도 먼저 잠근다. 같은 발주의 마지막 입고 두 건이 동시에 확정돼도 한 건씩 차례로
+    # '모두 받았나'를 판단하므로 마감을 놓치지 않는다(수주·출고도 같은 방식).
+    PurchaseOrder.objects.select_for_update().get(pk=r.order_id)
     ensure_period_open(r.received_date)
     lines = list(r.lines.select_related('order_line'))
     # 발주 품목 줄을 잠그고 남은 수량 확인

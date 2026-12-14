@@ -4,6 +4,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import redirect
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .services import BusinessError
 
@@ -36,6 +37,11 @@ def guarded(perm):
                 return view(request, *a, **kw)
             except BusinessError as e:
                 messages.error(request, str(e))
-                return redirect(request.META.get('HTTP_REFERER') or 'home')
+                back = request.META.get('HTTP_REFERER')
+                # 직전 화면이 우리 사이트일 때만 돌아간다(바깥 주소로 보내지 않게)
+                if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()},
+                                                       require_https=request.is_secure()):
+                    back = 'home'
+                return redirect(back)
         return inner
     return deco

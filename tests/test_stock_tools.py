@@ -66,3 +66,7 @@ class StockToolsTest(TestCase):
             reconcile(fix=True)
         self.assertEqual(reconcile(), [])
         self.assertEqual(self.bal().qty, 10)
+        StockBalance.objects.filter(item=self.f['pen']).delete()             # 잔액 행이 아예 없어져도
+        with transaction.atomic():
+            reconcile(fix=True)
+        self.assertEqual((self.bal().qty, self.bal().amount), (10, 5000))    # 원장으로 다시 만든다

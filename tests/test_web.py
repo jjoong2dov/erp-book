@@ -221,6 +221,11 @@ class AttachExcelAuditTest(TestCase):
         ws = load_workbook(io.BytesIO(r.content)).active
         self.assertEqual(ws['A1'].value, '품목 코드')
         self.assertEqual(ws.max_row, 3)   # 머리줄 + 볼펜·노트
+        from masters.models import Item
+        Item.objects.filter(code='P001').update(name='=1+1')     # '=' 로 시작하는 이름도
+        ws = load_workbook(io.BytesIO(self.client.get('/stock/?xlsx=1').content)).active
+        cell = next(c for c in ws['B'] if c.value == '=1+1')
+        self.assertEqual(cell.data_type, 's')                     # 수식이 아니라 글자로 저장된다
         self.assertEqual(self.client.get('/audit/').status_code, 403)
         self.client.login(username='admin', password=PW)
         self.assertContains(self.client.get('/audit/?action=CONFIRM'), 'purchase_receipt')
@@ -288,6 +293,10 @@ class ScopeOnChildDocsTest(TestCase):
         self.client.login(username='jung', password=PW)
         self.assertEqual(self.client.get(f'/receipt/{rc.pk}/return/').status_code, 404)
         self.assertEqual(self.client.post(f'/receipt/{rc.pk}/confirm/').status_code, 404)
+        lim = User.objects.create_user('lim', password=PW)            # 범위 OWN, 구매 권한
+        lim.groups.set(User.objects.get(username='kim').groups.all())
+        self.client.login(username='lim', password=PW)
+        self.assertEqual(self.client.post(f'/po/{rc.order_id}/submit/').status_code, 404)   # 남의 발주는 못 올린다
 
 
 class PriceEndTest(TestCase):

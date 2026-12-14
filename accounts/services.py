@@ -1,5 +1,6 @@
 """6장: 퇴사 처리."""
 from django.db import transaction
+from django.db.models import F
 
 from common.services import BusinessError, audit
 
@@ -18,4 +19,4 @@ def retire(user, day, by):
     user.save(update_fields=['is_active', 'retired_at'])
     audit(by, 'RETIRE', user, after={'retired_at': day.isoformat()})
     return [l.doc for l in ApprovalLine.objects.select_related('doc').filter(
-        approver=user, status='WAITING', doc__status='IN_PROGRESS')]
+        approver=user, status='WAITING', doc__status='IN_PROGRESS', doc__current_step=F('step'))]

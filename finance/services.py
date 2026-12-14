@@ -1,4 +1,6 @@
-from django.db import transaction
+import re
+
+from django.db import connection, transaction
 from django.db.models import Sum
 
 from common.services import BusinessError, audit, next_doc_no
@@ -75,6 +77,11 @@ def partner_balance(partner):
 @transaction.atomic
 def close_period(yyyymm, user):
     """월 마감. INSERT 는 진행 중인 확정(SHARE 잠금)이 모두 끝날 때까지 기다린다."""
+    if not re.fullmatch(r'\d{6}', yyyymm) or not 1 <= int(yyyymm[4:]) <= 12:
+        raise BusinessError('마감할 달이 올바르지 않습니다.')
+    # 마감끼리도 줄을 세운다. 이 잠금은 자기 자신과, 확정 쪽의 SHARE 잠금과 모두 부딪친다.
+    with connection.cursor() as c:
+        c.execute('LOCK TABLE finance_periodclose IN SHARE ROW EXCLUSIVE MODE')
     if PeriodClose.objects.filter(yyyymm__gte=yyyymm).exists():
         raise BusinessError(f'{yyyymm[:4]}-{yyyymm[4:]} 은(는) 이미 마감되었습니다.')
     PeriodClose.objects.create(yyyymm=yyyymm, closed_by=user)

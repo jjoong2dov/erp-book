@@ -30,12 +30,14 @@ def _write(balance, qty, amount, unit_cost, source_type, source_line_id, user, m
         source_type=source_type, source_line_id=source_line_id, created_by=user)
 
 
-def stock_in(balance, qty, unit_cost, source_type, source_line_id, user, moved_at=None):
-    """들어옴: 금액을 더하고 이동평균 단가를 다시 계산. balance 는 잠긴 행이어야 한다."""
+def stock_in(balance, qty, unit_cost, source_type, source_line_id, user, moved_at=None, amount=None):
+    """들어옴: 금액을 더하고 이동평균 단가를 다시 계산. balance 는 잠긴 행이어야 한다.
+    판매 반품처럼 들어올 금액이 정해져 있으면 amount 로 넘긴다(13장)."""
     if qty <= 0:
         raise BusinessError('입고 수량은 0보다 커야 합니다.')
     unit_cost = Decimal(unit_cost)
-    amount = int((unit_cost * qty).quantize(Decimal('1'), ROUND_HALF_UP))
+    if amount is None:
+        amount = int((unit_cost * qty).quantize(Decimal('1'), ROUND_HALF_UP))
     balance.qty += qty
     balance.amount += amount
     balance.avg_cost = (Decimal(balance.amount) / balance.qty).quantize(FOUR, ROUND_HALF_UP)
@@ -91,25 +93,33 @@ def post_openings(user):
 
 def reconcile(fix=False):
     """원장 합계와 잔액이 같은지 대사한다. 다르면 목록을 돌려준다.
-    fix=True 면 잔액을 원장 합계로 다시 만든다(모든 잔액 행을 잠근 상태에서)."""
+    fix=True 면 잔액을 원장 합계로 다시 만든다. 트랜잭션 안에서 부른다."""
+    from django.db import connection
     from django.db.models import Sum
+    if fix:
+        # 잔액 테이블 전체를 잠가 입출고(잔액 행 잠금·새 잔액 행)를 모두 기다리게 한 뒤에 원장을 센다.
+        # 원장을 먼저 세고 나중에 잠그면, 그 사이 확정된 입출고를 옛 합계로 덮어쓸 수 있다.
+        with connection.cursor() as c:
+            c.execute('LOCK TABLE inventory_stockbalance IN EXCLUSIVE MODE')
     sums = {(r['item_id'], r['warehouse_id']): (r['q'], r['a']) for r in
             StockLedger.objects.values('item_id', 'warehouse_id').annotate(q=Sum('qty'), a=Sum('amount'))}
     diffs = []
-    qs = StockBalance.objects.order_by('item_id', 'warehouse_id')
-    if fix:
-        qs = qs.select_for_update()
     seen = set()
-    for b in qs:
+    for b in StockBalance.objects.order_by('item_id', 'warehouse_id'):
         key = (b.item_id, b.warehouse_id)
         seen.add(key)
         q, a = sums.get(key, (0, 0))
-        if (b.qty, b.amount) != (q, a):
+        avg = Decimal(0) if q == 0 else (Decimal(a) / q).quantize(FOUR, ROUND_HALF_UP)
+        if (b.qty, b.amount) != (q, a) or b.avg_cost != avg:
             diffs.append((key, (b.qty, b.amount), (q, a)))
             if fix:
-                b.qty, b.amount = q, a
-                b.avg_cost = Decimal(0) if q == 0 else (Decimal(a) / q).quantize(FOUR, ROUND_HALF_UP)
+                b.qty, b.amount, b.avg_cost = q, a, avg
                 b.save(update_fields=['qty', 'amount', 'avg_cost'])
-    for key in set(sums) - seen:
-        diffs.append((key, None, sums[key]))
+    for key in sorted(set(sums) - seen):        # 원장은 있는데 잔액 행이 없는 경우
+        q, a = sums[key]
+        diffs.append((key, None, (q, a)))
+        if fix:
+            StockBalance.objects.create(item_id=key[0], warehouse_id=key[1], qty=q, amount=a,
+                                        avg_cost=Decimal(0) if q == 0 else
+                                        (Decimal(a) / q).quantize(FOUR, ROUND_HALF_UP))
     return diffs

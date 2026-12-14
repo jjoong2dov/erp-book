@@ -64,3 +64,9 @@ class FinanceTest(FlowMixin, TestCase):
             ss.confirm_shipment(s.pk, self.f['u1'])
         with self.assertRaisesMessage(BusinessError, '마감된 기간'):
             fs.record_payment('IN', self.f['seller'], dt.date(2027, 2, 28), 100, self.f['u1'])
+        c = ds.open_count(self.f['wh'], D, self.f['u1'])       # 실사 확정도 마감된 달에는 안 된다
+        c.lines.update(counted_qty=9)
+        with self.assertRaisesMessage(BusinessError, '마감된 기간'):
+            ds.confirm_count(c.pk, self.f['u1'])
+        with self.assertRaisesMessage(BusinessError, '올바르지'):
+            fs.close_period('202713', self.f['u1'])

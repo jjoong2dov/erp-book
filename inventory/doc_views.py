@@ -2,9 +2,11 @@
 import datetime as dt
 
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
 from common.models import CommonCode
+from common.services import BusinessError
 from common.web import guarded, scoped
 from masters.models import Item, Warehouse
 from purchase.models import PurchaseOrder, Receipt
@@ -98,11 +100,15 @@ def count_open(request):
 def count_detail(request, pk):
     c = get_object_or_404(StockCount, pk=pk)
     lines = list(c.lines.select_related('item').order_by('item__code'))
-    if request.method == 'POST' and c.status == 'OPEN':
-        for l in lines:
-            v = request.POST.get(f'cnt_{l.pk}')
-            l.counted_qty = int(v) if v not in (None, '') else None
-            l.save(update_fields=['counted_qty'])
+    if request.method == 'POST':
+        with transaction.atomic():
+            # 실사를 잠그고 다시 읽는다. 다른 사람이 그사이 확정했으면 센 수량을 바꾸지 않는다.
+            if StockCount.objects.select_for_update().get(pk=pk).status != 'OPEN':
+                raise BusinessError('이미 확정한 실사입니다.')
+            for l in lines:
+                v = request.POST.get(f'cnt_{l.pk}')
+                l.counted_qty = int(v) if v not in (None, '') else None
+                l.save(update_fields=['counted_qty'])
         if 'confirm' in request.POST:
             ds.confirm_count(c.pk, request.user)
             messages.success(request, '실사를 확정했습니다. 차이는 재고 조정으로 반영했습니다.')

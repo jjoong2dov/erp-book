@@ -47,6 +47,7 @@ def po_detail(request, pk):
 
 @guarded('purchase.change_purchaseorder')
 def po_submit(request, pk):
+    get_object_or_404(scoped(PurchaseOrder.objects.all(), request.user), pk=pk)   # 내 범위의 발주만
     if request.method == 'POST':
         ids = [i for i in request.POST.getlist('approver') if i]
         users = [User.objects.get(pk=i) for i in ids]

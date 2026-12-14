@@ -27,6 +27,21 @@ class ReturnsTest(FlowMixin, TestCase):
         with self.assertRaisesMessage(BusinessError, '반품 가능 수량'):
             d2 = ds.create_sales_return(self.f['seller'], self.f['wh'], D, [(sl, 2)], '불량', self.f['u1'])
             ds.confirm_return(d2.pk, self.f['u1'])
+        draft = self.sell(1)                                  # 확정하지 않은 출고는 반품할 수 없다
+        with self.assertRaisesMessage(BusinessError, '확정된 출고만'):
+            ds.create_sales_return(self.f['seller'], self.f['wh'], D, [(draft.lines.get(), 1)], '불량', self.f['u1'])
+
+    def test_split_sales_return_restores_exact_cost(self):
+        self.buy(3, 100)
+        self.buy(3, 101)                                      # 6개 603원, 평균 100.5원
+        sl = self.shipped(6)                                  # 전부 출고: 원가 603원
+        self.assertEqual(sl.amount, 603)
+        for _ in range(6):                                    # 1개씩 여섯 번 반품
+            d = ds.create_sales_return(self.f['seller'], self.f['wh'], D, [(sl, 1)], '불량', self.f['u1'])
+            ds.confirm_return(d.pk, self.f['u1'])
+            sl.refresh_from_db()
+        b = self.bal()
+        self.assertEqual((b.qty, b.amount), (6, 603))         # 나간 원가가 1원도 다르지 않게 돌아온다
 
     def test_purchase_return_at_receipt_cost(self):
         po1 = self.buy(10, 500)
