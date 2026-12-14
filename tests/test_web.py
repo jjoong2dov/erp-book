@@ -5,6 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from accounts.models import User
+from finance.models import TradeVoucher
 from inventory.models import StockBalance
 from purchase.models import PurchaseOrder
 from sales.models import SalesOrder
@@ -68,9 +69,18 @@ class WebFlowTest(TestCase):
         self.assertContains(r, '이미 처리한 요청')
         self.assertEqual(StockBalance.objects.get(item=pen).qty, 60)
 
+        self.login('choi')
+        self.client.post('/payments/new/', {'kind': 'IN', 'partner': c1.pk, 'day': TODAY, 'amount': 10000})
+        from finance.models import Payment
+        p = Payment.objects.get()
+        v = TradeVoucher.objects.get(kind='SALES')
+        self.client.post(f'/payments/{p.pk}/', {f'amt_{v.pk}': 10000})
+        self.assertContains(self.client.get('/balances/'), '12,000')  # 22,000 - 10,000
+
     def test_permissions_and_scope(self):
         self.login('park')
         self.assertEqual(self.client.get('/po/').status_code, 403)       # 영업은 발주 못 봄
+        self.assertEqual(self.client.get('/vouchers/').status_code, 403)
         self.client.logout()
         self.assertRedirects(self.client.get('/po/'), '/login/?next=/po/')
 
@@ -116,15 +126,19 @@ class EveryPageOpensTest(TestCase):
     def test_pages(self):
         call_command('seed_demo', verbosity=0)
         sample_trades()
+        from finance import services as fs
         from masters.models import Item, Partner
         from purchase.models import PurchaseOrder
         self.client.login(username='admin', password=PW)
+        admin = User.objects.get(username='admin')
+        pay = fs.record_payment('OUT', Partner.objects.get(code='V001'), dt.date(2027, 3, 2), 1000, admin)
         po = PurchaseOrder.objects.get()
         urls = ['/', '/partners/', '/partners/new/', f'/partners/{Partner.objects.first().pk}/',
                 '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
                 '/po/', '/po/new/', f'/po/{po.pk}/', '/so/', '/so/new/', '/stock/',
-                f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/approval/', '/login/',
-                '/returns/', '/adjust/new/', '/counts/',
+                f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/approval/', '/vouchers/',
+                '/balances/', '/payments/new/', f'/payments/{pay.pk}/', '/login/',
+                '/returns/', '/adjust/new/', '/counts/', '/close/',
                 f'/receipt/{po.receipts.get().pk}/return/']
         for u in urls:
             with self.subTest(url=u):
@@ -201,6 +215,25 @@ class AttachExcelAuditTest(TestCase):
         self.assertEqual(self.client.get(f'/attach/{a.pk}/').status_code, 404)
 
 
+class CloseAndVoucherTest(TestCase):
+    def test_close_and_voucher_filter(self):
+        call_command('seed_demo', verbosity=0)
+        sample_trades()
+        self.client.login(username='choi', password=PW)
+        r = self.client.get('/vouchers/?kind=PURCHASE&start=2027-03-01&end=2027-03-31')
+        self.assertContains(r, '86,000')        # 볼펜 100×500 + 노트 30×1,200
+        r = self.client.post('/close/', {'yyyymm': '2027-03'}, follow=True)
+        self.assertContains(r, '마감했습니다')
+        from finance import services as fs
+        from common.services import BusinessError
+        from masters.models import Partner
+        with self.assertRaises(BusinessError):
+            fs.record_payment('OUT', Partner.objects.get(code='V001'), dt.date(2027, 3, 31), 1, User.objects.get(username='choi'))
+        self.client.login(username='admin', password=PW)
+        for u in ['/admin/', '/admin/accounts/user/', '/admin/inventory/stockopening/', '/admin/finance/partneropeningbalance/', '/close/']:
+            self.assertEqual(self.client.get(u).status_code, 200, u)
+
+
 class MenuByPermissionTest(TestCase):
     def test_menu_follows_permissions(self):
         call_command('seed_demo', verbosity=0)
@@ -210,7 +243,7 @@ class MenuByPermissionTest(TestCase):
         self.assertNotIn('발주 작성', home)
         self.client.login(username='choi', password=PW)         # 재무
         home = self.client.get('/').content.decode()
-        self.assertIn('거래처별 단가', home)     # 재무 메뉴(월 마감)는 15장
+        self.assertIn('월 마감', home)
         self.assertNotIn('>구매<', home)
         self.assertNotIn('재고 실사', home)
         self.assertNotIn('출고 기다리는 수주', home)

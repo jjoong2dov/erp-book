@@ -2,6 +2,7 @@ from django.db import transaction
 from django.db.models import F
 
 from common.services import BusinessError, audit, next_doc_no, use_request_key
+from finance.services import ensure_period_open, make_voucher
 from inventory.models import StockLedger
 from masters.services import price_on
 from inventory.services import ensure_not_counting, lock_balances, stock_out
@@ -92,6 +93,7 @@ def confirm_shipment(shipment_id, user, request_key=None):
     # 수주도 잠그고 확인한다. 수주 취소(cancel_order)도 수주를 먼저 잠그므로 둘 중 하나만 이긴다.
     if SalesOrder.objects.select_for_update().get(pk=s.order_id).status != 'CONFIRMED':
         raise BusinessError('확정 상태의 수주만 출고할 수 있습니다(취소되었거나 이미 마감됨).')
+    ensure_period_open(s.shipped_date)
     lines = list(s.lines.all())
     ol_ids = sorted(l.order_line_id for l in lines)
     ols = {o.pk: o for o in SalesOrderLine.objects.select_for_update().filter(pk__in=ol_ids).order_by('pk')}
@@ -116,6 +118,7 @@ def confirm_shipment(shipment_id, user, request_key=None):
     s.status, s.total, s.updated_by = 'CONFIRMED', cost_total, user
     s.save(update_fields=['status', 'total', 'updated_by', 'updated_at'])
     audit(user, 'CONFIRM', s, after={'doc_no': s.doc_no, 'cost_total': cost_total})
+    make_voucher('SALES', s.order.partner, s.shipped_date, 'SHIPMENT', s.pk, sales_total, user)
     so = s.order
     if not so.lines.filter(shipped_qty__lt=F('qty')).exists():
         _change_status(so.pk, ['CONFIRMED'], 'CLOSED', user, 'CLOSE')

@@ -1,3 +1,8 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import PartnerOpeningBalance
+
+
+@admin.register(PartnerOpeningBalance)
+class OpeningAdmin(admin.ModelAdmin):
+    list_display = ('partner', 'kind', 'amount', 'as_of')

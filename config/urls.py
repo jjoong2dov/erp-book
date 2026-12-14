@@ -4,6 +4,7 @@ from django.urls import path
 
 from approval import views as av
 from common import views as cv
+from finance import views as fv
 from inventory import doc_views as dv
 from inventory import views as iv
 from masters import views as mv
@@ -58,4 +59,9 @@ urlpatterns = [
     path('attach/<int:pk>/', av.attach_download, name='attach_download'),
     path('approval/<int:pk>/<str:action>/', av.act, name='approval_act'),
 
+    path('vouchers/', fv.voucher_list, name='voucher_list'),
+    path('balances/', fv.balance_list, name='balance_list'),
+    path('close/', fv.close_list, name='close_list'),
+    path('payments/new/', fv.payment_new, name='payment_new'),
+    path('payments/<int:pk>/', fv.payment_detail, name='payment_detail'),
 ]

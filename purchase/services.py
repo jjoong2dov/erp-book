@@ -2,6 +2,7 @@ from django.db import transaction
 from django.db.models import F
 
 from common.services import BusinessError, audit, next_doc_no, use_request_key
+from finance.services import ensure_period_open, make_voucher
 from inventory.models import StockLedger
 from masters.services import price_on
 from inventory.services import ensure_not_counting, lock_balances, stock_in
@@ -108,6 +109,7 @@ def confirm_receipt(receipt_id, user, request_key=None):
     # 발주도 먼저 잠근다. 같은 발주의 마지막 입고 두 건이 동시에 확정돼도 한 건씩 차례로
     # '모두 받았나'를 판단하므로 마감을 놓치지 않는다(수주·출고도 같은 방식).
     PurchaseOrder.objects.select_for_update().get(pk=r.order_id)
+    ensure_period_open(r.received_date)
     lines = list(r.lines.select_related('order_line'))
     # 발주 품목 줄을 잠그고 남은 수량 확인
     ol_ids = sorted(l.order_line_id for l in lines)
@@ -128,6 +130,7 @@ def confirm_receipt(receipt_id, user, request_key=None):
     r.status, r.updated_by = 'CONFIRMED', user
     r.save(update_fields=['status', 'updated_by', 'updated_at'])
     audit(user, 'CONFIRM', r, after={'doc_no': r.doc_no, 'total': r.total})
+    make_voucher('PURCHASE', r.order.partner, r.received_date, 'RECEIPT', r.pk, r.total, user)
     # 모두 받았으면 발주 마감
     po = r.order
     if not po.lines.filter(received_qty__lt=F('qty')).exists():

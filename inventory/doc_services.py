@@ -51,6 +51,8 @@ def confirm_return(doc_id, user):
     d = ReturnDoc.objects.select_for_update().get(pk=doc_id)
     if d.status != 'DRAFT':
         raise BusinessError('이미 확정한 반품입니다.')
+    from finance.services import ensure_period_open
+    ensure_period_open(d.return_date)
     lines = list(d.lines.all())
     # 원문서 줄 잠그고 반품 가능 수량 확인
     if d.kind == 'SALES':
@@ -93,6 +95,9 @@ def confirm_return(doc_id, user):
     d.status, d.total, d.updated_by = 'CONFIRMED', total, user
     d.save(update_fields=['status', 'total', 'updated_by', 'updated_at'])
     audit(user, 'CONFIRM', d, after={'doc_no': d.doc_no, 'total': total})
+    from finance.services import make_voucher
+    make_voucher('SALES' if d.kind == 'SALES' else 'PURCHASE', d.partner, d.return_date,
+                 'RETURN', d.pk, -total, user)
     return d
 
 
@@ -100,6 +105,8 @@ def confirm_return(doc_id, user):
 def adjust(warehouse, day, reason_code, lines, user, memo=''):
     """재고 조정 즉시 확정. lines: [(item, qty, unit_cost or None), ...]
     늘릴 때 단가를 안 주면 현재 평균 단가, 재고가 0이면 단가를 꼭 줘야 한다."""
+    from finance.services import ensure_period_open
+    ensure_period_open(day)
     return _adjust(warehouse, day, reason_code, lines, user, memo, check_count=True)
 
 
@@ -151,6 +158,8 @@ def confirm_count(count_id, user):
     c = StockCount.objects.select_for_update().get(pk=count_id)
     if c.status != 'OPEN':
         raise BusinessError('이미 확정한 실사입니다.')
+    from finance.services import ensure_period_open
+    ensure_period_open(c.count_date)
     lines = list(c.lines.select_related('item'))
     if any(l.counted_qty is None for l in lines):
         raise BusinessError('세지 않은 품목이 있습니다.')

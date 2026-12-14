@@ -937,3 +937,143 @@
 - `approval_attachment_doc_id_3b2bcc9c` btree (doc_id)
 - `approval_attachment_uploader_id_4bd4eb87` btree (uploader_id)
 
+## 재무
+
+### finance_partneropeningbalance
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| kind | character varying(4) | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| as_of | date | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `finance_partneropeni_created_by_id_930077b2_fk_accounts_` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_partneropeni_partner_id_5ae8fc0e_fk_masters_p` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_partneropeni_updated_by_id_97756229_fk_accounts_` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `uq_partner_opening` UNIQUE (partner_id, kind)
+
+인덱스:
+
+- `finance_partneropeningbalance_created_by_id_930077b2` btree (created_by_id)
+- `finance_partneropeningbalance_partner_id_5ae8fc0e` btree (partner_id)
+- `finance_partneropeningbalance_updated_by_id_97756229` btree (updated_by_id)
+
+### finance_payment
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| kind | character varying(3) | 아니오 |  |
+| paid_date | date | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| method_code | character varying(10) | 아니오 | 'BANK'::character varying |
+| allocated | bigint | 아니오 | 0 |
+| memo | character varying(200) | 아니오 |  |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_payment_allocated` CHECK (((allocated >= 0) AND (allocated <= amount)))
+- `ck_payment_amount` CHECK ((amount > 0))
+- `finance_payment_created_by_id_d7a8491e_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_payment_partner_id_0f3a305c_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_payment_updated_by_id_447739da_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_payment_doc_no_key` UNIQUE (doc_no)
+
+인덱스:
+
+- `finance_payment_created_by_id_d7a8491e` btree (created_by_id)
+- `finance_payment_doc_no_f8388107_like` btree (doc_no varchar_pattern_ops)
+- `finance_payment_partner_id_0f3a305c` btree (partner_id)
+- `finance_payment_updated_by_id_447739da` btree (updated_by_id)
+
+### finance_paymentallocation
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| amount | bigint | 아니오 |  |
+| payment_id | bigint | 아니오 |  |
+| voucher_id | bigint | 아니오 |  |
+
+제약:
+
+- `ck_alloc_amount` CHECK ((amount > 0))
+- `finance_paymentalloc_payment_id_239cff1e_fk_finance_p` FOREIGN KEY (payment_id) REFERENCES finance_payment(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_paymentalloc_voucher_id_2c86f967_fk_finance_t` FOREIGN KEY (voucher_id) REFERENCES finance_tradevoucher(id) DEFERRABLE INITIALLY DEFERRED
+
+인덱스:
+
+- `finance_paymentallocation_payment_id_239cff1e` btree (payment_id)
+- `finance_paymentallocation_voucher_id_2c86f967` btree (voucher_id)
+
+### finance_periodclose
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| yyyymm | character varying(6) | 아니오 |  |
+| closed_at | timestamp with time zone | 아니오 |  |
+| closed_by_id | bigint | 아니오 |  |
+
+제약:
+
+- `finance_periodclose_closed_by_id_1cacf396_fk_accounts_user_id` FOREIGN KEY (closed_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_periodclose_yyyymm_key` UNIQUE (yyyymm)
+
+인덱스:
+
+- `finance_periodclose_closed_by_id_1cacf396` btree (closed_by_id)
+- `finance_periodclose_yyyymm_b6d2ff0d_like` btree (yyyymm varchar_pattern_ops)
+
+### finance_tradevoucher
+
+| 컬럼 | 자료형 | NULL | 기본값 |
+|---|---|---|---|
+| id | bigint | 아니오 |  |
+| created_at | timestamp with time zone | 아니오 |  |
+| updated_at | timestamp with time zone | 아니오 |  |
+| doc_no | character varying(20) | 아니오 |  |
+| kind | character varying(8) | 아니오 |  |
+| voucher_date | date | 아니오 |  |
+| source_type | character varying(10) | 아니오 |  |
+| source_id | bigint | 아니오 |  |
+| supply_amount | bigint | 아니오 |  |
+| vat | bigint | 아니오 |  |
+| total | bigint | 아니오 |  |
+| paid | bigint | 아니오 | 0 |
+| created_by_id | bigint | 예 |  |
+| partner_id | bigint | 아니오 |  |
+| updated_by_id | bigint | 예 |  |
+
+제약:
+
+- `ck_voucher_paid` CHECK ((((total >= 0) AND (paid >= 0) AND (paid <= total)) OR ((total < 0) AND (paid <= 0) AND (paid >= total))))
+- `ck_voucher_total` CHECK ((total = (supply_amount + vat)))
+- `finance_tradevoucher_created_by_id_7cc14e1b_fk_accounts_user_id` FOREIGN KEY (created_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_tradevoucher_partner_id_63cf59aa_fk_masters_partner_id` FOREIGN KEY (partner_id) REFERENCES masters_partner(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_tradevoucher_updated_by_id_f41e497e_fk_accounts_user_id` FOREIGN KEY (updated_by_id) REFERENCES accounts_user(id) DEFERRABLE INITIALLY DEFERRED
+- `finance_tradevoucher_doc_no_key` UNIQUE (doc_no)
+- `uq_voucher_source` UNIQUE (source_type, source_id)
+
+인덱스:
+
+- `finance_tradevoucher_created_by_id_7cc14e1b` btree (created_by_id)
+- `finance_tradevoucher_doc_no_8c01caae_like` btree (doc_no varchar_pattern_ops)
+- `finance_tradevoucher_partner_id_63cf59aa` btree (partner_id)
+- `finance_tradevoucher_updated_by_id_f41e497e` btree (updated_by_id)
+- `ix_voucher_partner` btree (partner_id, kind, voucher_date)
+
