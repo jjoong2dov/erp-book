@@ -18,6 +18,11 @@
     {% if perms.masters.view_item %}<li><a class="dropdown-item" href="{% url 'item_list' %}">품목</a></li>{% endif %}
     {% if perms.masters.view_partnerprice %}<li><a class="dropdown-item" href="{% url 'price_list' %}">거래처별 단가</a></li>{% endif %}</ul></li>
    {% endif %}
+   {% if perms.purchase.view_purchaseorder %}
+   <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">구매</a>
+    <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'po_list' %}">발주</a></li>
+    {% if perms.purchase.add_purchaseorder %}<li><a class="dropdown-item" href="{% url 'po_new' %}">발주 작성</a></li>{% endif %}</ul></li>
+   {% endif %}
    {% if perms.inventory.view_stockbalance %}
    <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#">재고</a>
     <ul class="dropdown-menu"><li><a class="dropdown-item" href="{% url 'stock_list' %}">재고 현황</a></li></ul></li>

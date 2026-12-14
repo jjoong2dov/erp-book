@@ -1,0 +1,101 @@
+from decimal import Decimal
+
+from django.test import TestCase
+
+from common.services import BusinessError
+from inventory.models import StockBalance, StockLedger
+from purchase import services as ps
+
+from .factories import D, base
+
+
+class FlowMixin:
+    def setUp(self):
+        self.f = base()
+
+    def buy(self, qty, price, item=None):
+        f = self.f
+        po = ps.create_order(f['buyer'], D, [(item or f['pen'], qty, price)], f['u1'])
+        ps.submit_order(po.pk, f['u1'])
+        ps.approve_order(po.pk, f['u2'])
+        r = ps.create_receipt(po.pk, f['wh'], D, [(po.lines.get(), qty)], f['u1'])
+        ps.confirm_receipt(r.pk, f['u1'])
+        return po
+
+    def bal(self):
+        return StockBalance.objects.get(item=self.f['pen'], warehouse=self.f['wh'])
+
+
+class FlowTest(FlowMixin, TestCase):
+    def test_doc_numbers(self):
+        po1 = self.buy(10, 500)
+        po2 = self.buy(10, 500)
+        self.assertEqual((po1.doc_no, po2.doc_no), ('PO-2027-0001', 'PO-2027-0002'))
+
+    def test_over_receipt_blocked(self):
+        f = self.f
+        po = ps.create_order(f['buyer'], D, [(f['pen'], 10, 500)], f['u1'])
+        ps.submit_order(po.pk, f['u1']); ps.approve_order(po.pk, f['u2'])
+        line = po.lines.get()
+        r1 = ps.create_receipt(po.pk, f['wh'], D, [(line, 7)], f['u1'])
+        ps.confirm_receipt(r1.pk, f['u1'])
+        r2 = ps.create_receipt(po.pk, f['wh'], D, [(line, 4)], f['u1'])
+        with self.assertRaisesMessage(BusinessError, '발주보다 많이'):
+            ps.confirm_receipt(r2.pk, f['u1'])
+        self.assertEqual(self.bal().qty, 7)
+
+    def test_receipt_closes_order(self):
+        po = self.buy(10, 500)
+        po.refresh_from_db()
+        self.assertEqual(po.status, 'CLOSED')
+
+    def test_unapproved_order_cannot_receive(self):
+        f = self.f
+        po = ps.create_order(f['buyer'], D, [(f['pen'], 10, 500)], f['u1'])
+        with self.assertRaisesMessage(BusinessError, '확정된 발주만'):
+            ps.create_receipt(po.pk, f['wh'], D, [(po.lines.get(), 10)], f['u1'])
+
+    def test_wrong_partner_type(self):
+        with self.assertRaisesMessage(BusinessError, '매입처로 쓸 수 없는'):
+            ps.create_order(self.f['seller'], D, [(self.f['pen'], 1, 1)], self.f['u1'])
+
+
+class SnapshotTest(FlowMixin, TestCase):
+    def test_renaming_master_keeps_old_documents(self):
+        po = self.buy(10, 500)
+        self.f['pen'].name = '볼펜 검정 0.7'
+        self.f['pen'].save()
+        self.f['buyer'].name = '가나문구유통'
+        self.f['buyer'].save()
+        po.refresh_from_db()
+        self.assertEqual(po.partner_name, '가나문구')
+        self.assertEqual(po.lines.get().item_name, '볼펜 검정')
+
+
+class OrderPriceTest(FlowMixin, TestCase):
+    def test_empty_price_filled_from_partner_price(self):
+        """발주 단가를 비우면 그 날짜의 거래처별 단가(9장 price_on)로 채운다."""
+        import datetime as dt
+        from django.db.backends.postgresql.psycopg_any import DateRange
+        from masters.models import PartnerPrice
+        f = self.f
+        PartnerPrice.objects.create(partner=f['buyer'], item=f['pen'], kind='BUY', price=480,
+                                    period=DateRange(dt.date(2027, 1, 1), dt.date(2027, 4, 1), '[)'))
+        PartnerPrice.objects.create(partner=f['buyer'], item=f['pen'], kind='BUY', price=520,
+                                    period=DateRange(dt.date(2027, 4, 1), None, '[)'))
+        po1 = ps.create_order(f['buyer'], dt.date(2027, 3, 31), [(f['pen'], 1, None)], f['u1'])
+        po2 = ps.create_order(f['buyer'], dt.date(2027, 4, 1), [(f['pen'], 1, None)], f['u1'])
+        self.assertEqual((po1.total, po2.total), (480, 520))
+        with self.assertRaisesMessage(BusinessError, '단가를 넣거나'):
+            ps.create_order(f['buyer'], D, [(f['note'], 1, None)], f['u1'])
+
+
+class CancelTest(FlowMixin, TestCase):
+    def test_cancel_rules(self):
+        po = ps.create_order(self.f['buyer'], D, [(self.f['pen'], 1, 500)], self.f['u1'])
+        ps.cancel_order(po.pk, self.f['u1'])
+        po.refresh_from_db()
+        self.assertEqual(po.status, 'CANCELED')
+        po2 = self.buy(10, 500)                          # 확정·입고까지 된 발주
+        with self.assertRaisesMessage(BusinessError, '상태에서는 할 수 없습니다'):
+            ps.cancel_order(po2.pk, self.f['u1'])

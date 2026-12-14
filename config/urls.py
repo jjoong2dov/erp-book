@@ -5,6 +5,7 @@ from django.urls import path
 from common import views as cv
 from inventory import views as iv
 from masters import views as mv
+from purchase import views as pv
 
 urlpatterns = [
     path('', cv.home, name='home'),
@@ -23,6 +24,17 @@ urlpatterns = [
     path('prices/new/', mv.price_new, name='price_new'),
     path('prices/<int:pk>/end/', mv.price_end, name='price_end'),
 
+    path('po/', pv.po_list, name='po_list'),
+    path('po/new/', pv.po_new, name='po_new'),
+    path('po/<int:pk>/', pv.po_detail, name='po_detail'),
+    path('po/<int:pk>/submit/', pv.po_submit, name='po_submit'),
+    path('po/<int:pk>/receipt/', pv.receipt_new, name='receipt_new'),
+    path('receipt/<int:pk>/confirm/', pv.receipt_confirm, name='receipt_confirm'),
+
+
     path('stock/', iv.stock_list, name='stock_list'),
     path('stock/<int:item_id>/ledger/', iv.ledger, name='ledger'),
+
+
+
 ]

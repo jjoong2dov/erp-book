@@ -1,0 +1,32 @@
+{% extends 'base.html' %}{% load erp %}
+{% block content %}
+<h4>발주 {{ po.doc_no }} <span class="badge bg-secondary">{{ po.get_status_display }}</span></h4>
+<p>{{ po.partner_name }} · {{ po.order_date|date:'Y-m-d' }} · 작성 {{ po.created_by.username }} {% if po.memo %}· {{ po.memo }}{% endif %}</p>
+<table class="table table-sm"><thead><tr><th>#</th><th>품목</th><th class="num">수량</th><th class="num">단가</th><th class="num">금액</th><th class="num">입고</th><th class="num">남음</th></tr></thead><tbody>
+{% for l in lines %}<tr><td>{{ l.line_no }}</td><td>{{ l.item_name }}</td><td class="num">{{ l.qty|won }}</td><td class="num">{{ l.price|won }}</td>
+<td class="num">{{ l.amount|won }}</td><td class="num">{{ l.received_qty|won }}</td><td class="num">{{ l.remaining|won }}</td></tr>{% endfor %}
+<tr><th colspan="4">합계</th><th class="num">{{ po.total|won }}</th><th colspan="2"></th></tr></tbody></table>
+
+{% if po.status == 'DRAFT' or po.status == 'REJECTED' %}
+<div class="card mb-3"><div class="card-body"><h6>결재 올리기</h6>
+<form method="post" action="{% url 'po_submit' po.pk %}">{% csrf_token %}
+<button class="btn btn-sm btn-primary">올리기</button></form></div></div>
+{% endif %}
+
+{% if po.status == 'APPROVED' %}
+<div class="card mb-3"><div class="card-body"><h6>입고 작성</h6>
+<form method="post" action="{% url 'receipt_new' po.pk %}">{% csrf_token %}
+<div class="row g-2 mb-2"><div class="col-md-2"><input type="date" class="form-control form-control-sm" name="day" value="{{ today|date:'Y-m-d' }}"></div>
+<div class="col-md-2"><select class="form-select form-select-sm" name="warehouse">{% for w in warehouses %}<option value="{{ w.pk }}">{{ w.name }}</option>{% endfor %}</select></div></div>
+{% for l in lines %}<div class="row g-2 mb-1"><div class="col-md-3">{{ l.item_name }}</div>
+<div class="col-md-2"><input type="number" min="0" class="form-control form-control-sm" name="qty_{{ l.pk }}" placeholder="입고 수량"></div></div>{% endfor %}
+<button class="btn btn-sm btn-primary">입고 작성</button></form></div></div>
+{% endif %}
+
+<h6>입고</h6>
+<table class="table table-sm"><thead><tr><th>번호</th><th>일자</th><th>상태</th><th class="num">금액</th><th></th></tr></thead><tbody>
+{% for r in receipts %}<tr><td>{{ r.doc_no }}</td><td>{{ r.received_date|date:'Y-m-d' }}</td><td>{{ r.get_status_display }}</td><td class="num">{{ r.total|won }}</td>
+<td>{% if r.status == 'DRAFT' %}<form method="post" action="{% url 'receipt_confirm' r.pk %}">{% csrf_token %}<input type="hidden" name="rkey" value="{{ rkey }}-{{ r.pk }}">
+<button class="btn btn-sm btn-success">확정</button></form>{% endif %}</td></tr>{% empty %}<tr><td colspan="5">없습니다.</td></tr>{% endfor %}</tbody></table>
+
+{% endblock %}

@@ -18,3 +18,10 @@ def base():
     wh = Warehouse.objects.create(code='W1', name='본사 창고')
     return dict(u1=u1, u2=u2, pen=pen, note=note, buyer=buyer, seller=seller, wh=wh)
 
+
+def sample_trades():
+    """3장의 연습용 거래 스크립트를 시험 안에서 돌린다(안내 문장은 시험 출력에 안 보이게)."""
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        exec(open('scripts/ch03_sample_trades.py', encoding='utf-8').read(), {})

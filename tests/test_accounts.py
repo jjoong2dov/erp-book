@@ -5,7 +5,9 @@ from django.test import TestCase
 from accounts.models import DataScope, Department, User
 from accounts.services import retire
 from common.services import BusinessError
-from common.web import scope_of
+from common.web import scope_of, scoped
+from purchase import services as ps
+from purchase.models import PurchaseOrder
 
 from .factories import D, base
 
@@ -31,3 +33,19 @@ class RetireAndScopeTest(TestCase):
         DataScope.objects.create(user=u1, scope='DEPT')
         self.assertEqual(scope_of(User.objects.get(pk=u1.pk)), 'DEPT')
         self.assertEqual(scope_of(self.admin), 'ALL')                      # 최고 관리자는 늘 전체
+
+    def test_data_scope_own_dept_all(self):
+        other = Department.objects.create(code='D20', name='구매팀')
+        out = User.objects.create_user('choi', password='pw-12345678', department=other)
+        for u in (self.f['u1'], self.f['u2'], out):
+            ps.create_order(self.f['buyer'], D, [(self.f['pen'], 1, 500)], u)
+        qs = PurchaseOrder.objects.all()
+        u1 = self.f['u1']
+        self.assertEqual(scoped(qs, u1).count(), 1)                       # 기본 OWN
+        DataScope.objects.create(user=u1, scope='DEPT')
+        u1 = User.objects.get(pk=u1.pk)
+        self.assertEqual(scoped(qs, u1).count(), 2)                       # 같은 부서 kim·lee
+        u1.data_scope.scope = 'ALL'
+        u1.data_scope.save()
+        self.assertEqual(scoped(qs, User.objects.get(pk=u1.pk)).count(), 3)
+        self.assertEqual(scoped(qs, self.admin).count(), 3)                # 최고 관리자는 늘 전체

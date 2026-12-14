@@ -1,4 +1,4 @@
-"""화면을 실제로 눌러 보는 시험."""
+"""화면을 실제로 눌러 보는 시험: 로그인 → 발주 → 결재 → 입고 → 수주 → 출고 → 수금."""
 import datetime as dt
 
 from django.core.management import call_command
@@ -6,6 +6,9 @@ from django.test import TestCase
 
 from accounts.models import User
 from inventory.models import StockBalance
+from purchase.models import PurchaseOrder
+
+from .factories import sample_trades
 
 PW = 'demo-pass-2027'
 TODAY = dt.date.today().isoformat()
@@ -27,19 +30,42 @@ class WebFlowTest(TestCase):
         self.client.logout()
         self.assertTrue(self.client.login(username=name, password=PW))
 
+    def test_full_flow_through_screens(self):
+        from masters.models import Item, Partner, Warehouse
+        pen, v1 = Item.objects.get(code='P001'), Partner.objects.get(code='V001')
+        wh = Warehouse.objects.get(code='W1')
+
+        self.login('kim')
+        r = self.client.post('/po/new/', {'partner': v1.pk, 'order_date': TODAY, **lines((pen.pk, 100, 300))})
+        po = PurchaseOrder.objects.get()
+        self.assertRedirects(r, f'/po/{po.pk}/')
+        self.client.post(f'/po/{po.pk}/submit/')
+        from purchase import services as ps
+        ps.approve_order(po.pk, self.u['lee'])          # 결재 화면은 14장
+        po.refresh_from_db()
+        self.assertEqual(po.status, 'APPROVED')
+
+        self.login('han')
+        self.client.post(f'/po/{po.pk}/receipt/', {'day': TODAY, 'warehouse': wh.pk, f'qty_{po.lines.get().pk}': 100})
+        rc = po.receipts.get()
+        self.client.post(f'/receipt/{rc.pk}/confirm/', {'rkey': 'a1'})
+        r = self.client.post(f'/receipt/{rc.pk}/confirm/', {'rkey': 'a1'}, follow=True)  # 두 번 누름
+        self.assertContains(r, '이미 처리한 요청')
+        self.assertEqual(StockBalance.objects.get(item=pen).qty, 100)
+
     def test_permissions_and_scope(self):
         self.login('park')
-        self.assertEqual(self.client.get('/prices/').status_code, 403)   # 영업은 단가 목록 못 봄
+        self.assertEqual(self.client.get('/po/').status_code, 403)       # 영업은 발주 못 봄
         self.client.logout()
-        self.assertRedirects(self.client.get('/stock/'), '/login/?next=/stock/')
+        self.assertRedirects(self.client.get('/po/'), '/login/?next=/po/')
 
     def test_retired_user_open_session_is_cut(self):
         self.login('kim')
-        self.assertEqual(self.client.get('/stock/').status_code, 200)
+        self.assertEqual(self.client.get('/po/').status_code, 200)
         u = self.u['kim']
         u.is_active = False                     # 퇴사 처리
         u.save()
-        self.assertRedirects(self.client.get('/stock/'), '/login/?next=/stock/')  # 이미 열린 로그인도 끊김
+        self.assertRedirects(self.client.get('/po/'), '/login/?next=/po/')  # 이미 열린 로그인도 끊김
 
     def test_retired_user_cannot_login(self):
         u = self.u['kim']
@@ -63,11 +89,14 @@ class EveryPageOpensTest(TestCase):
 
     def test_pages(self):
         call_command('seed_demo', verbosity=0)
+        sample_trades()
         from masters.models import Item, Partner
+        from purchase.models import PurchaseOrder
         self.client.login(username='admin', password=PW)
+        po = PurchaseOrder.objects.get()
         urls = ['/', '/partners/', '/partners/new/', f'/partners/{Partner.objects.first().pk}/',
                 '/items/', '/items/new/', f'/items/{Item.objects.first().pk}/', '/prices/', '/prices/new/',
-                '/stock/',
+                '/po/', '/po/new/', f'/po/{po.pk}/', '/stock/',
                 f'/stock/{Item.objects.get(code="P001").pk}/ledger/', '/login/',
                 ]
         for u in urls:
@@ -88,6 +117,22 @@ class MenuByPermissionTest(TestCase):
         self.assertNotIn('>구매<', home)
         self.assertNotIn('재고 현황', home)
         self.assertNotIn('출고 기다리는 수주', home)
+
+
+class ScopeOnChildDocsTest(TestCase):
+    def test_receipt_of_hidden_order_is_404(self):
+        call_command('seed_demo', verbosity=0)
+        sample_trades()
+        from purchase.models import Receipt
+        rc = Receipt.objects.get()
+        jung = User.objects.create_user('jung', password=PW)          # 범위 OWN, 창고 권한
+        jung.groups.set(User.objects.get(username='han').groups.all())
+        self.client.login(username='jung', password=PW)
+        self.assertEqual(self.client.post(f'/receipt/{rc.pk}/confirm/').status_code, 404)
+        lim = User.objects.create_user('lim', password=PW)            # 범위 OWN, 구매 권한
+        lim.groups.set(User.objects.get(username='kim').groups.all())
+        self.client.login(username='lim', password=PW)
+        self.assertEqual(self.client.post(f'/po/{rc.order_id}/submit/').status_code, 404)   # 남의 발주는 못 올린다
 
 
 class PriceEndTest(TestCase):

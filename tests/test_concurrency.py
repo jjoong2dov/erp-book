@@ -5,6 +5,7 @@ from django.test import TransactionTestCase
 
 from common.services import BusinessError
 from inventory.models import StockBalance
+from purchase import services as ps
 
 from .factories import D, base
 

@@ -2,5 +2,6 @@
 {% block content %}
 <h4>오늘 할 일</h4>
 <div class="row g-3">
+{% if perms.purchase.view_purchaseorder %}<div class="col-md-4"><div class="card"><div class="card-body"><h6>입고 기다리는 발주</h6><div class="fs-3">{{ po_open }}</div><a href="{% url 'po_list' %}?status=APPROVED">발주 보기</a></div></div></div>{% endif %}
 </div>
 {% endblock %}
